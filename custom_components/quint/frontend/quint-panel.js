@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.102.0";
+const VER = "1.102.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -651,7 +651,7 @@ nav button.t.act .si{color:var(--c,#12151c);animation:pop .55s cubic-bezier(.3,1
 .hav{position:relative;overflow:hidden;pointer-events:none}.hav>*{display:block;width:100%;height:100%}.camv .hav{width:100%;height:100%;border-radius:12px}.wallh{position:absolute;inset:0}
 .camv .vb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 20px;position:relative}.camv video.cvv{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;border-radius:12px;background:#000}.camv .cvst{position:absolute;left:20px;right:20px;bottom:10px;text-align:center;font-size:12px;color:#cdd6e6;pointer-events:none;text-shadow:0 1px 3px #000}
 .camv img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;border-radius:12px;background:#000}
-.camv .vf{display:flex;gap:8px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));overflow-x:auto;justify-content:center;scrollbar-width:none}
+.camv .vf{display:flex;gap:8px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));overflow-x:auto;justify-content:safe center;scrollbar-width:none}:host([data-dev="phone"]) .camv .vh{gap:10px;padding:12px 14px}:host([data-dev="phone"]) .camv .vt{flex:1 1 auto;min-width:0;font-size:19px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:host([data-dev="phone"]) .camv .vh .grow{display:none}:host([data-dev="phone"]) .camv .vb{padding:0 12px}:host([data-dev="phone"]) .camv .vf{justify-content:flex-start;padding-left:14px;padding-right:14px}:host([data-dev="phone"]) .camv .vic{flex-wrap:wrap;row-gap:10px;padding:0 12px 6px}:host([data-dev="phone"]) .camv .vic .dst{flex-basis:100%;justify-content:center;text-align:center}
 .cc2{flex:none;padding:10px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:none;font-size:13px;font-weight:500}.cc2.on{background:#f1efec;color:#12151c;border-color:#f1efec}
 /* ===== settings page ===== */
 .sbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:6px 0 20px}
@@ -1340,6 +1340,8 @@ class QuintDashboard extends HTMLElement {
   _isApp() { try { return /Home ?Assistant|;\s?wv\)/i.test(navigator.userAgent || "") || !!window.externalApp || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.getExternalAuth); } catch (e) { return false; } }
   _vRoute(v, on) {
     try {
+      /* Android's WebView plays live (WebRTC) sound that goes through the page audio engine as silence: there the video itself plays the sound (a tap allows it when the app needs one) */
+      if (v && v.srcObject && /Android/i.test(navigator.userAgent || "")) { const q = v.__qr; if (q) { try { q.src.disconnect(); } catch (e) {} v.__qr = null; } return false; }
       const A = window.AudioContext || window.webkitAudioContext; if (!A || !v) return false;
       this._audioUnlock(); const ac = this._ac; if (!ac) return false;
       if (ac.state !== "running") { try { const pr = ac.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} if (ac.state !== "running") return false; }
