@@ -651,7 +651,7 @@ nav button.t.act .si{color:var(--c,#12151c);animation:pop .55s cubic-bezier(.3,1
 .hav{position:relative;overflow:hidden;pointer-events:none}.hav>*{display:block;width:100%;height:100%}.camv .hav{width:100%;height:100%;border-radius:12px}.wallh{position:absolute;inset:0}
 .camv .vb{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 20px;position:relative}.camv video.cvv{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;border-radius:12px;background:#000}.camv .cvst{position:absolute;left:20px;right:20px;bottom:10px;text-align:center;font-size:12px;color:#cdd6e6;pointer-events:none;text-shadow:0 1px 3px #000}
 .camv img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;border-radius:12px;background:#000}
-.camv .vf{display:flex;gap:8px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));overflow-x:auto;justify-content:safe center;scrollbar-width:none}:host([data-dev="phone"]) .camv .vh{gap:10px;padding:12px 14px}:host([data-dev="phone"]) .camv .vt{flex:1 1 auto;min-width:0;font-size:19px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:host([data-dev="phone"]) .camv .vh .grow{display:none}:host([data-dev="phone"]) .camv .vb{padding:0 12px}:host([data-dev="phone"]) .camv .vf{justify-content:flex-start;padding-left:14px;padding-right:14px}:host([data-dev="phone"]) .camv .vic{flex-wrap:wrap;row-gap:10px;padding:0 12px 6px}:host([data-dev="phone"]) .camv .vic .dst{flex-basis:100%;justify-content:center;text-align:center}
+.camv .vf{display:flex;gap:8px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));overflow-x:auto;justify-content:center;scrollbar-width:none}
 .cc2{flex:none;padding:10px 16px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:none;font-size:13px;font-weight:500}.cc2.on{background:#f1efec;color:#12151c;border-color:#f1efec}
 /* ===== settings page ===== */
 .sbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:6px 0 20px}
@@ -1338,10 +1338,23 @@ class QuintDashboard extends HTMLElement {
   _camVideo() { const w = this.shadowRoot && this.shadowRoot.querySelector(".camv video[data-cvv]"); if (w) return w; const h = this.shadowRoot && this.shadowRoot.querySelector(".camv .hav[data-ha]"); return h ? this._deep(h, "video") : null; }
   /* the Home Assistant app (Android WebView) often keeps a video silent even after a tap; there the sound is sent through the page's own audio engine, which the first tap has already switched on */
   _isApp() { try { return /Home ?Assistant|;\s?wv\)/i.test(navigator.userAgent || "") || !!window.externalApp || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.getExternalAuth); } catch (e) { return false; } }
+  /* how camera sound is played: "std" the video itself, "route" through the page's audio engine; auto picks the engine inside an app */
+  _sndM() { try { const m = localStorage.getItem("quint_sndm"); return m === "std" || m === "route" ? m : "auto"; } catch (e) { return "auto"; } }
+  _sndRoute() { const m = this._sndM(); return m === "route" ? true : m === "std" ? false : this._isApp(); }
+  _vAll() { const a = []; const c = this._camVideo(); if (c) a.push(c); this._tileVideos().forEach((v) => a.push(v)); return a; }
+  _vInfo() {
+    const v = this._vAll()[0]; if (!v) return "open the camera to see";
+    const r = v.__qr, tr = v.srcObject && v.srcObject.getAudioTracks ? v.srcObject.getAudioTracks().length : null;
+    return (this._vOn(v) ? "sound on" : "sound off") + (r ? ", page audio" : ", video audio") + ", volume " + Math.round((r ? r.g.gain.value : v.volume) * 100) + "%" + (tr === null ? "" : tr ? ", the camera sends audio" : ", the camera sends no audio") + (this._ac ? ", engine " + this._ac.state : "");
+  }
+  _sndmSet(m) {
+    try { localStorage.setItem("quint_sndm", m); } catch (e) {}
+    this._vAll().forEach((v) => { if (v.__qr) this._vRoute(v, false); v.muted = true; });
+    this._camBlk = false; this._tileBlk = false; this._last = null; this._draw(true);
+    this._camSndGesture();
+  }
   _vRoute(v, on) {
     try {
-      /* Android's WebView plays live (WebRTC) sound that goes through the page audio engine as silence: there the video itself plays the sound (a tap allows it when the app needs one) */
-      if (v && v.srcObject && /Android/i.test(navigator.userAgent || "")) { const q = v.__qr; if (q) { try { q.src.disconnect(); } catch (e) {} v.__qr = null; } return false; }
       const A = window.AudioContext || window.webkitAudioContext; if (!A || !v) return false;
       this._audioUnlock(); const ac = this._ac; if (!ac) return false;
       if (ac.state !== "running") { try { const pr = ac.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} if (ac.state !== "running") return false; }
@@ -1365,7 +1378,7 @@ class QuintDashboard extends HTMLElement {
   }
   _vSet(v, on, cb) {
     if (!on) { if (v.__qr) this._vRoute(v, false); v.muted = true; return; }
-    if (this._isApp() && this._vRoute(v, true)) return;
+    if (this._sndRoute() && this._vRoute(v, true)) return;
     v.muted = false; v.volume = 1;
     try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { if (this._vRoute(v, true)) return; v.muted = true; try { v.play().catch(() => {}); } catch (e) {} if (cb) cb(); }); } catch (e) {}
   }
@@ -1384,7 +1397,7 @@ class QuintDashboard extends HTMLElement {
       if (this._g2Open && this._g2S && this._g2S.snd === false) { this._g2Snd(); }
       if (!this._cam || !this._camSndPref()) return;
       const v = this._camVideo(); if (!v || !(!this._vOn(v) || v.paused)) return;
-      if (this._isApp() && this._vRoute(v, true)) { if (this._camBlk) { this._camBlk = false; this._last = null; this._draw(true); } return; }
+      if (this._sndRoute() && this._vRoute(v, true)) { if (this._camBlk) { this._camBlk = false; this._last = null; this._draw(true); } return; }
       v.muted = false; v.volume = 1;
       const pr = v.play(); if (pr && pr.then) pr.then(() => { if (this._camBlk && !v.muted) { this._camBlk = false; this._last = null; this._draw(true); } }, () => { if (this._vRoute(v, true)) { this._camBlk = false; this._last = null; this._draw(true); return; } v.muted = true; try { v.play().catch(() => {}); } catch (e) {} });
     } catch (e) {}
@@ -1410,7 +1423,7 @@ class QuintDashboard extends HTMLElement {
     try { localStorage.setItem("quint_camsnd", on ? "1" : "0"); } catch (e) {}
     this._camBlk = false;
     const v = this._camVideo();
-    if (v) { if (on) { if (!(this._isApp() && this._vRoute(v, true))) { v.muted = false; v.volume = 1; try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { this._vRoute(v, true); }); } catch (e) {} } } else this._vSet(v, false); }
+    if (v) { if (on) { if (!(this._sndRoute() && this._vRoute(v, true))) { v.muted = false; v.volume = 1; try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { this._vRoute(v, true); }); } catch (e) {} } } else this._vSet(v, false); }
     this._last = null; this._draw(true);
   }
   _haWatch(h, id, lim) {
@@ -1732,6 +1745,7 @@ class QuintDashboard extends HTMLElement {
     else if (a === "g2mic") { this._g2Mute(); return; }
     else if (a === "g2snd") { this._g2Snd(); return; }
     else if (a === "camsnd") { this._camSndToggle(); return; }
+    else if (a === "sndm") { this._sndmSet(v); return; }
     else if (a === "devsnd") { this._audioUnlock(); this._beep(false); setTimeout(() => { this._last = null; this._draw(true); }, 500); return; }
     else if (a === "tilesnd") { this._tileSndToggle(); return; }
     else if (a === "g2tab") { const ic = this._ics().find((x) => x.id === v); if (ic && this._icG2Mode(ic) === "go2rtc") window.open(this._g2Url(ic), "_blank", "noopener"); return; }
@@ -3624,6 +3638,8 @@ class QuintDashboard extends HTMLElement {
       row("Storage", st ? "settings of this device are kept" : "turn on settings.domStorageEnabled in the app", st ? ok("OK") : no("Off")) +
       row("Sound", !A ? "this app has no audio engine" : ac === "running" ? "camera sound and the chime can play" : "starts after your first tap. If it stays off in an app of your own: settings.mediaPlaybackRequiresUserGesture = false", !A ? no("None") : ac === "running" ? ok("Ready") : mid("Waits for a tap")) +
       row("Test the sound", "plays the chime now", '<button class="sbtn" data-s="devsnd|1">Play</button>') +
+      row("Camera sound method", "if the camera has no sound in this browser, try the other one. Automatic uses the page audio engine inside an app", ["auto", "std", "route"].map((m) => `<button class="sbtn${this._sndM() === m ? " pri2" : ""}" data-s="sndm|${m}">${m === "auto" ? "Automatic" : m === "std" ? "Video" : "Page audio"}</button>`).join(" ")) +
+      row("Camera sound now", this._vInfo(), "") +
       row("Live video (WebRTC)", window.RTCPeerConnection ? "needed for the live camera and Talk" : "this app cannot play live video", window.RTCPeerConnection ? ok("OK") : no("Missing")) +
       row("Microphone", window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? "Talk can ask for the microphone. In your own app the WebChromeClient must grant it (onPermissionRequest)" : "needs https and a modern WebView", window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? ok("Possible") : no("Not possible")));
   }
