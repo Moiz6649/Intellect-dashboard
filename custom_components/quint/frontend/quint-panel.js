@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.103.1";
+const VER = "1.103.2";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -505,7 +505,7 @@ ha-icon{--mdc-icon-size:24px;display:inline-flex}.tpl{cursor:pointer;min-height:
 .icgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;align-items:start}
 .icr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .icb{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);font-size:12px;font-weight:600;line-height:1.1;text-align:center;transition:transform .15s,background .2s}
-.icb .si{font-size:22px}.icb:active{transform:scale(.95)}.icb.ans{background:#1fb86a;border-color:#1fb86a;color:#04170c;animation:icans 1.1s ease-in-out infinite alternate}@keyframes icans{to{box-shadow:0 0 0 6px rgba(31,184,106,.25)}}.vsay{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:14px 20px 8px}.vsay .icb{flex-direction:row;padding:9px 14px;font-size:13px}.icb.cur{border-color:#3ddc84;background:rgba(61,220,132,.2);color:#9af0bf}.icb.amb{border-color:#ffb020;background:rgba(255,176,32,.2);color:#ffd27a}.icseg{display:grid;grid-template-columns:1fr 1fr;grid-column:1/-1;gap:0}.icseg.one{grid-template-columns:1fr}.icseg .icb{flex-direction:row;justify-content:center;gap:8px;padding:12px 8px}.icseg .icb.lk{border-radius:12px 0 0 12px;border-right-width:0}.icseg .icb.ul{border-radius:0 12px 12px 0}.icseg.one .icb{border-radius:12px}.vic .icseg{min-width:260px}.dst{display:inline-flex;align-items:center;gap:6px;font-weight:600}.dst::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok,#3ddc84)}.dst.open{color:#ffb020}.dst.open::before{background:#ffb020}.icb.isopen{border-color:#ffb020}
+.icb .si{font-size:22px}.icb:active{transform:scale(.95)}.icb.ans{background:#1fb86a;border-color:#1fb86a;color:#04170c;animation:icans 1.1s ease-in-out infinite alternate}@keyframes icans{to{box-shadow:0 0 0 6px rgba(31,184,106,.25)}}.vsay{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:14px 20px 8px}.vsay .icb{flex-direction:row;padding:9px 14px;font-size:13px}.icb.cur{border-color:#3ddc84;background:rgba(61,220,132,.2);color:#9af0bf}.icb.amb{border-color:#ffb020;background:rgba(255,176,32,.2);color:#ffd27a}.icseg{display:grid;grid-template-columns:1fr 1fr;grid-column:1/-1;gap:0}.icseg.one{grid-template-columns:1fr}.icseg .icb{flex-direction:row;justify-content:center;gap:8px;padding:12px 8px}.icseg .icb.lk{border-radius:12px 0 0 12px;border-right-width:0}.icseg .icb.ul{border-radius:0 12px 12px 0}.icseg.one .icb{border-radius:12px}.vic .icseg{min-width:min(260px,100%);max-width:100%;flex:1 1 auto}.dst{display:inline-flex;align-items:center;gap:6px;font-weight:600}.dst::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ok,#3ddc84)}.dst.open{color:#ffb020}.dst.open::before{background:#ffb020}.icb.isopen{border-color:#ffb020}
 .icb.door{background:rgba(95,211,154,.16);border-color:rgba(95,211,154,.5);color:#a8f0cd}
 .icb.door.armed{background:var(--warn);border-color:var(--warn);color:#1a1205;animation:armed .6s ease-in-out infinite alternate}
 @keyframes armed{from{transform:scale(1)}to{transform:scale(1.04)}}
@@ -514,7 +514,7 @@ ha-icon{--mdc-icon-size:24px;display:inline-flex}.tpl{cursor:pointer;min-height:
 .rg{color:var(--ok);font-weight:700;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.35}}
 .bc.icm .cvw{min-height:150px}
 .bigic .cvw{min-height:340px}
-.almr{display:flex;gap:10px;margin-top:14px}.almr button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:#eef2fa;font-size:13px;cursor:pointer;min-width:0}.almr button i{font-style:normal;display:flex}.almr button i svg{width:22px;height:22px}.almr button.on{background:#e8c98a;color:#141c2e;font-weight:600}.almr button:disabled{opacity:.5;cursor:default}.icsb{display:flex;gap:8px;margin-top:10px;width:100%}.icsb input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:#eef2fa;font-size:14px}.icsb button{flex:none;padding:0 18px;border-radius:12px}.vsay .icsb{flex-basis:100%}.g2f{width:100%;height:min(62vh,520px);border:0;border-radius:12px;background:#000;display:block}.icdlg{max-height:92vh;overflow:auto}.icdlg>.btns:last-child{position:sticky;bottom:-1px;background:#141c2e;padding:12px 0 4px;margin-top:12px;z-index:2}.icm.icg{display:flex;flex-direction:column;min-width:0;overflow:hidden}.icg .cvw{flex:1 1 auto;min-height:140px;aspect-ratio:auto}.icg .icr{flex:none}.ictalk{padding:8px 0 0}.ictk{font-size:12px;opacity:.8;padding:6px 2px}.pic{margin:0 0 12px}.pic .icm{display:block}.vic{display:flex;gap:10px;justify-content:center;padding:0 20px 6px}.vic .icb{flex-direction:row;gap:8px;padding:11px 20px;font-size:13px}
+.almr{display:flex;gap:10px;margin-top:14px}.almr button{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:#eef2fa;font-size:13px;cursor:pointer;min-width:0}.almr button i{font-style:normal;display:flex}.almr button i svg{width:22px;height:22px}.almr button.on{background:#e8c98a;color:#141c2e;font-weight:600}.almr button:disabled{opacity:.5;cursor:default}.icsb{display:flex;gap:8px;margin-top:10px;width:100%}.icsb input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:#eef2fa;font-size:14px}.icsb button{flex:none;padding:0 18px;border-radius:12px}.vsay .icsb{flex-basis:100%}.g2f{width:100%;height:min(62vh,520px);border:0;border-radius:12px;background:#000;display:block}.icdlg{max-height:92vh;overflow:auto}.icdlg>.btns:last-child{position:sticky;bottom:-1px;background:#141c2e;padding:12px 0 4px;margin-top:12px;z-index:2}.icm.icg{display:flex;flex-direction:column;min-width:0;overflow:hidden}.icg .cvw{flex:1 1 auto;min-height:140px;aspect-ratio:auto}.icg .icr{flex:none}.ictalk{padding:8px 0 0}.ictk{font-size:12px;opacity:.8;padding:6px 2px}.pic{margin:0 0 12px}.pic .icm{display:block}.vic{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 20px 6px;max-height:42%;overflow-y:auto;scrollbar-width:none}.vic .icb{flex-direction:row;gap:8px;padding:11px 20px;font-size:13px}
 /* ===== scenes ===== */
 .capr{display:flex;justify-content:space-between;align-items:center}
 .caps{display:flex;gap:6px}
@@ -552,7 +552,7 @@ nav button.t.act .si{color:var(--c,#12151c);animation:pop .55s cubic-bezier(.3,1
 .crm{text-align:center;letter-spacing:2px;font-size:11px;text-transform:uppercase;color:var(--mu);padding:10px 0 4px}
 /* ===== camera viewer ===== */
 .camv{position:fixed;inset:0;z-index:120;background:rgba(3,5,10,.985);display:flex;flex-direction:column}
-.camv .vh{display:flex;align-items:center;gap:14px;padding:16px 20px}
+.camv .vh{display:flex;align-items:center;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 20px 16px}
 .camv .vt{font-family:var(--serif);font-size:30px;line-height:1}
 .amo{--aw:100vw;--ah:100vh;position:fixed;inset:0;z-index:200;overflow:hidden;color:var(--tx);cursor:pointer;animation:ambin .9s ease;-webkit-user-select:none;user-select:none;background:#070b18}
 @keyframes ambin{from{opacity:0}to{opacity:1}}
@@ -4356,16 +4356,22 @@ class QuintDashboard extends HTMLElement {
       let cfg = {};
       if (mode === "ha") { try { const r0 = await this._h.callWS({ type: "camera/webrtc/get_client_config", entity_id: ic.camera }); if (r0 && r0.configuration) cfg = r0.configuration; } catch (e) {} if (!live()) return; }
       pc = new RTCPeerConnection(cfg); this._g2pc = pc;
-      let mic = false;
+      let mic = false, micWhy = "No microphone: you can only watch and listen.";
       try {
+        if (!window.isSecureContext) { micWhy = "No microphone: this page needs https."; throw new Error("no https"); }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("no mic");
         const ms = await navigator.mediaDevices.getUserMedia({ audio: true });
         if (!live()) { ms.getTracks().forEach((t) => t.stop()); return; }
         this._g2ms = ms; ms.getTracks().forEach((t) => pc.addTrack(t, ms)); mic = true; this._g2S = { ...this._g2S, mic: true };
-      } catch (e) { if (!live()) return; pc.addTransceiver("audio", { direction: "recvonly" }); }
+      } catch (e) {
+        if (!live()) return; const n = (e && e.name) || "";
+        if (/NotAllowed|Security|Permission/i.test(n)) micWhy = this._isApp() ? "No microphone: the app has not allowed it. Allow the microphone for the app in the phone settings. In an app of your own it must be granted in onPermissionRequest (see ANDROID_APP.md)." : "No microphone: allow the microphone for this site in the browser, then try again.";
+        else if (/NotFound|Overconstrained/i.test(n)) micWhy = "No microphone was found on this device.";
+        pc.addTransceiver("audio", { direction: "recvonly" });
+      }
       pc.addTransceiver("video", { direction: "recvonly" });
       pc.ontrack = (ev) => { if (!live()) return; this._g2stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]); this._g2Bind(); };
-      pc.onconnectionstatechange = () => { if (!live()) return; const st = pc.connectionState; if (st === "connected") this._g2Set({ st: mic ? "" : "No microphone: you can only watch and listen. The microphone needs https and your permission." }); else if (st === "failed") this._g2Set({ st: mode === "ha" ? "Connected to Home Assistant but no picture or sound could be exchanged. Away from home WebRTC can need extra network setup (for example Home Assistant Cloud)." : "Connected to go2rtc but no picture or sound could be exchanged. go2rtc's WebRTC port (8555) must be reachable from here." }); };
+      pc.onconnectionstatechange = () => { if (!live()) return; const st = pc.connectionState; if (st === "connected") this._g2Set({ st: mic ? "" : micWhy }); else if (st === "failed") this._g2Set({ st: mode === "ha" ? "Connected to Home Assistant but no picture or sound could be exchanged. Away from home WebRTC can need extra network setup (for example Home Assistant Cloud)." : "Connected to go2rtc but no picture or sound could be exchanged. go2rtc's WebRTC port (8555) must be reachable from here." }); };
       await pc.setLocalDescription(await pc.createOffer());
       await new Promise((ok) => { if (pc.iceGatheringState === "complete") return ok(); const t = setTimeout(ok, 1500); pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); ok(); } }); });
       if (!live()) return;
