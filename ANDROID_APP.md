@@ -1,0 +1,54 @@
+# Quint in your own Android app (WebView)
+
+If you build an app that opens your Quint page (`https://your-ha/quint`), most problems come from WebView settings.
+Open Quint > Settings > Notifications > **This device** to see which one is missing.
+
+## Settings that Quint needs
+
+```kotlin
+class MainActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val web = WebView(this)
+        setContentView(web)
+
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true                    // Quint keeps this device's choices here
+            mediaPlaybackRequiresUserGesture = false    // camera sound and the chime
+            useWideViewPort = false                     // otherwise the page looks zoomed out
+            loadWithOverviewMode = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            setSupportZoom(false)
+        }
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+        web.webViewClient = WebViewClient()
+        web.webChromeClient = object : WebChromeClient() {
+            // Talk (microphone): grant it when the app has the permission
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread { request.grant(request.resources) }
+            }
+        }
+        web.loadUrl("https://your-ha/quint")
+    }
+}
+```
+
+Also in `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.RECORD_AUDIO"/>
+<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+```
+
+Ask for `RECORD_AUDIO` at run time before Talk is used. In the activity, use
+`android:configChanges="orientation|screenSize|keyboardHidden"` so turning the phone does not reload the page.
+
+## Blank or wrongly sized page
+
+- Put the WebView in a layout with `match_parent` for width and height (not `wrap_content`).
+- Do not put the WebView inside a ScrollView.
+- Sign in to Home Assistant once in the same WebView (cookies and storage stay).
+- Quint repairs a zoomed-out page and a page with no height by itself, but the settings above are the real cure.

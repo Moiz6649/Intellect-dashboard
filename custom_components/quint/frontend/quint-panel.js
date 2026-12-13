@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.100.1";
+const VER = "1.101.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1460,8 +1460,25 @@ class QuintDashboard extends HTMLElement {
       this._snapLoad(img, img.dataset.src, (ok) => { img._busy = 0; img._due = Date.now() + (ok ? gap : 5000); });
     });
   }
+  /* an app built around a WebView can lay the page out much wider than the screen (zoomed-out look) or give it no height (blank); both are repaired here */
+  _viewFix() {
+    try {
+      const sw = (window.screen && window.screen.width) || 0, iw = window.innerWidth || 0;
+      this._zoomed = !!(sw && sw <= 700 && iw >= sw * 1.5);
+      if (this._zoomed) {
+        let m = document.querySelector('meta[name="viewport"]');
+        if (!m) { m = document.createElement("meta"); m.name = "viewport"; document.head.appendChild(m); }
+        const want = "width=device-width, initial-scale=1, viewport-fit=cover";
+        if (m.getAttribute("content") !== want) m.setAttribute("content", want);
+      }
+      const ih = window.innerHeight || 0;
+      if (this.clientHeight < 120 && ih > 200) { this.style.setProperty("--vh", ih + "px"); this._vhFix = true; }
+      else if (this._vhFix && this.clientHeight >= 120) { this.style.removeProperty("--vh"); this._vhFix = false; }
+    } catch (e) {}
+  }
   _layout() {
-    const w = this.clientWidth || window.innerWidth || 1024, auto = w < 600 ? "phone" : w < 1200 ? "tablet" : "desktop";
+    this._viewFix();
+    const w = this.clientWidth || window.innerWidth || 1024, auto = this._zoomed ? "phone" : w < 600 ? "phone" : w < 1200 ? "tablet" : "desktop";
     let dev = localStorage.getItem("quint_dev") || "auto";
     if (!["phone", "tablet", "desktop"].includes(dev)) dev = auto;
     const wide = dev !== "phone" && w >= 900 ? "1" : "0";
@@ -1488,6 +1505,7 @@ class QuintDashboard extends HTMLElement {
   connectedCallback() {
     this._applyBg(); this._layout(); this._hInit();
     if (typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this._layout()); this._ro.observe(this); }
+    this._wrs = () => this._layout(); window.addEventListener("resize", this._wrs);
     this._kd = (e) => { if (e.key === "Escape" && this._cam) { this._cam = null; this._camFb = false; this._draw(true); } };
     window.addEventListener("keydown", this._kd);
     this._iv2 = setInterval(() => { this._refreshCams(); }, 700); this._iv5 = setInterval(() => { if (this._h && this._ics().some((x) => x.bell && x.bell.startsWith("event."))) this._draw(); }, 5000);
@@ -1509,7 +1527,7 @@ class QuintDashboard extends HTMLElement {
     this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); }, 1000);
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
-  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
+  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
   set panel(p) { this._title = (p && p.config && p.config.title) || "Quint"; this._neon = (p && p.config && p.config.neon) || this._neon || null; }
   set narrow(n) { if (n === this._narrow) return; this._narrow = n; this._draw(true); }
   set route(r) {}
@@ -1711,6 +1729,7 @@ class QuintDashboard extends HTMLElement {
     else if (a === "g2mic") { this._g2Mute(); return; }
     else if (a === "g2snd") { this._g2Snd(); return; }
     else if (a === "camsnd") { this._camSndToggle(); return; }
+    else if (a === "devsnd") { this._audioUnlock(); this._beep(false); setTimeout(() => { this._last = null; this._draw(true); }, 500); return; }
     else if (a === "tilesnd") { this._tileSndToggle(); return; }
     else if (a === "g2tab") { const ic = this._ics().find((x) => x.id === v); if (ic && this._icG2Mode(ic) === "go2rtc") window.open(this._g2Url(ic), "_blank", "noopener"); return; }
     else if (a === "icadd") { this._icDraft = { id: "ic" + Date.now().toString(36) }; this._icIdx = -1; this._icOpen = true; }
@@ -3572,6 +3591,21 @@ class QuintDashboard extends HTMLElement {
         .finally(() => { this._piBusy = false; if (this._v.p === "settings") { this._last = null; this._draw(true); } });
     }
     return this._pi || { phones: [], log: [], loading: true };
+  }
+  /* what this screen can do: tells which setting of an app built around a WebView is missing */
+  _devSec(sec, row) {
+    const ok = (t) => `<span style="color:var(--ok);font-weight:600">${t}</span>`, no = (t) => `<span style="color:var(--bad);font-weight:600">${t}</span>`, mid = (t) => `<span style="color:var(--warn);font-weight:600">${t}</span>`;
+    const app = this._isApp(), sw = (window.screen && window.screen.width) || 0, iw = window.innerWidth || 0;
+    let st = false; try { localStorage.setItem("quint_t", "1"); st = localStorage.getItem("quint_t") === "1"; localStorage.removeItem("quint_t"); } catch (e) {}
+    const ac = this._ac && this._ac.state, A = !!(window.AudioContext || window.webkitAudioContext);
+    return sec("This device", "what this screen can do (useful for an app of your own)",
+      row("Where it runs", app ? "inside an app (WebView)" : "in a normal browser", app ? mid("App") : ok("Browser")) +
+      row("Page size", `page ${iw} px, screen ${sw} px` + (this._zoomed ? ". The app shows the page zoomed out: Quint corrects it, and in your app turn off useWideViewPort and loadWithOverviewMode" : ""), this._zoomed ? mid("Zoomed out") : ok("OK")) +
+      row("Storage", st ? "settings of this device are kept" : "turn on settings.domStorageEnabled in the app", st ? ok("OK") : no("Off")) +
+      row("Sound", !A ? "this app has no audio engine" : ac === "running" ? "camera sound and the chime can play" : "starts after your first tap. If it stays off in an app of your own: settings.mediaPlaybackRequiresUserGesture = false", !A ? no("None") : ac === "running" ? ok("Ready") : mid("Waits for a tap")) +
+      row("Test the sound", "plays the chime now", '<button class="sbtn" data-s="devsnd|1">Play</button>') +
+      row("Live video (WebRTC)", window.RTCPeerConnection ? "needed for the live camera and Talk" : "this app cannot play live video", window.RTCPeerConnection ? ok("OK") : no("Missing")) +
+      row("Microphone", window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? "Talk can ask for the microphone. In your own app the WebChromeClient must grant it (onPermissionRequest)" : "needs https and a modern WebView", window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? ok("Possible") : no("Not possible")));
   }
   _pushSec(sec, row, tg) {
     const p = { on: false, targets: [], ...(this._c.push || {}) }, pi = this._pushInfo(); p.all = p.all === undefined ? !(p.targets || []).length : p.all === true;
@@ -5902,6 +5936,7 @@ class QuintDashboard extends HTMLElement {
       const pers = this._ntfPers();
       body = sec("Your notifications", pers ? "this device only" : "using the shared setting", ntfRows(this._ntf(), "data-sc", true) + (pers ? row("Shared setting", "forget the choices on this device", '<button class="sbtn" data-sc="ntfd|">Same as shared</button>') : "")) +
         sec("Try it", "see how an alert looks on this screen", row("Send a test notification", "", '<button class="sbtn" data-ntf="test">Send test</button>')) +
+        this._devSec(sec, row) +
         (adm ? this._pushSec(sec, row, tg) : "") +
         (adm ? sec("Camera sound for everyone", "the starting choice on every screen and phone. A person can still change it with the speaker button on their own device",
           row("Big camera", "play the sound of the camera when the big camera opens", tg(!(c.snd && c.snd.cam === false), `data-s="snd|cam|${c.snd && c.snd.cam === false ? 1 : 0}"`)) +
