@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.101.0";
+const VER = "1.101.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1506,6 +1506,7 @@ class QuintDashboard extends HTMLElement {
     this._applyBg(); this._layout(); this._hInit();
     if (typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this._layout()); this._ro.observe(this); }
     this._wrs = () => this._layout(); window.addEventListener("resize", this._wrs);
+    this._qb = () => this._backJs(); window.quintBack = this._qb;
     this._kd = (e) => { if (e.key === "Escape" && this._cam) { this._cam = null; this._camFb = false; this._draw(true); } };
     window.addEventListener("keydown", this._kd);
     this._iv2 = setInterval(() => { this._refreshCams(); }, 700); this._iv5 = setInterval(() => { if (this._h && this._ics().some((x) => x.bell && x.bell.startsWith("event."))) this._draw(); }, 5000);
@@ -1527,7 +1528,7 @@ class QuintDashboard extends HTMLElement {
     this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); }, 1000);
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
-  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
+  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
   set panel(p) { this._title = (p && p.config && p.config.title) || "Quint"; this._neon = (p && p.config && p.config.neon) || this._neon || null; }
   set narrow(n) { if (n === this._narrow) return; this._narrow = n; this._draw(true); }
   set route(r) {}
@@ -2994,6 +2995,13 @@ class QuintDashboard extends HTMLElement {
   _ovClose() {
     if (this._cam) { this._cam = null; this._camFb = false; } else if (this._more) this._more = false; else if (this._pers) this._pers = false; else if (this._nc) this._nc = false; else if (this._sd) this._sd = null; else if (this._dlg) this._dlg = null; else if (this._dsh) this._dsh = null; else if (this._kdOpen) this._kdOpen = false; else if (this._kdImp) this._kdImp = null; else if (this._gpOpen) this._gpOpen = false; else if (this._icOpen) { this._icOpen = false; this._icDraft = null; } else if (this._spOpen) { this._spOpen = false; this._spD = null; } else if (this._g2Open) { this._g2Stop(); this._g2Open = null; } else if (this._icMsg) this._icMsg = null; else if (this._icSayOv) this._icSayOv = null;
     this._draw(true);
+  }
+  /* for an app of your own: window.quintBack() takes one step back inside Quint and answers true; false means Quint is at its start, so the app may close */
+  _backJs() {
+    if (this._ov()) { this._ovClose(); return true; }
+    if (this._hOn && this._hd > 0) { const n = this._hd - 1, v = this._hv[n] || { p: "home" }, { p, ...x } = v; if (this._nav(p, x, true)) this._hd = n; return true; }
+    if (this._v && this._v.p && this._v.p !== "home") { this._nav("home", {}, true); return true; }
+    return false;
   }
   _leave() { this._hOff(); try { history.back(); } catch (e) {} }
   _onPop(e) {

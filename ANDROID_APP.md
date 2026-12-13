@@ -52,3 +52,27 @@ Ask for `RECORD_AUDIO` at run time before Talk is used. In the activity, use
 - Do not put the WebView inside a ScrollView.
 - Sign in to Home Assistant once in the same WebView (cookies and storage stay).
 - Quint repairs a zoomed-out page and a page with no height by itself, but the settings above are the real cure.
+
+## The back key closes the app
+
+An app of your own closes when the back key is not given to the page. Let Quint go one step back first
+(close the camera or intercom, go to the page before), and close the app only when Quint says it is at its start:
+
+```kotlin
+onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+    override fun handleOnBackPressed() {
+        web.evaluateJavascript(
+            "(function(){try{return window.quintBack ? window.quintBack() : false}catch(e){return false}})()"
+        ) { result ->
+            if (result != "true") {
+                // Quint is at its start: close the app (press twice if you like)
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        }
+    }
+})
+```
+
+`window.quintBack()` answers `true` when it closed something or went back, and `false` when there is nothing left to close.
+If you use the old `onBackPressed()` override, call the same JavaScript there.
