@@ -55,6 +55,8 @@ Ask for `RECORD_AUDIO` at run time before Talk is used. In the activity, use
 
 ## The back key closes the app
 
+Quint gives every open window its own history step, so an app that does the usual `if (web.canGoBack()) web.goBack() else finish()` already closes one window per press. An app with no back handling at all closes at once: the page cannot catch the key, so add one of the two options below.
+
 An app of your own closes when the back key is not given to the page. Let Quint go one step back first
 (close the camera or intercom, go to the page before), and close the app only when Quint says it is at its start:
 

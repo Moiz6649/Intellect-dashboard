@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.101.1";
+const VER = "1.102.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2992,6 +2992,15 @@ class QuintDashboard extends HTMLElement {
   }
   _hOff() { this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; }
   _ov() { return !!(this._cam || this._more || this._pers || this._nc || this._dlg || this._sd || this._dsh || this._kdOpen || this._kdImp || this._gpOpen || this._icOpen || this._spOpen || this._g2Open || this._icMsg || this._icSayOv); }
+  /* every open popup or window owns one history step, made while the person taps: the phone's back key then closes one window at a time and never leaves the app */
+  _bkSync() {
+    if (!this._hOn) return;
+    try {
+      const ov = this._ov();
+      if (ov && !this._ovPushed) { history.pushState({ qn: this._hd || 0, ov: 1 }, ""); this._ovPushed = true; }
+      else if (!ov && this._ovPushed) { this._ovPushed = false; this._ovSkip = true; clearTimeout(this._ovT); this._ovT = setTimeout(() => { this._ovSkip = false; }, 1500); history.back(); }
+    } catch (e) {}
+  }
   _ovClose() {
     if (this._cam) { this._cam = null; this._camFb = false; } else if (this._more) this._more = false; else if (this._pers) this._pers = false; else if (this._nc) this._nc = false; else if (this._sd) this._sd = null; else if (this._dlg) this._dlg = null; else if (this._dsh) this._dsh = null; else if (this._kdOpen) this._kdOpen = false; else if (this._kdImp) this._kdImp = null; else if (this._gpOpen) this._gpOpen = false; else if (this._icOpen) { this._icOpen = false; this._icDraft = null; } else if (this._spOpen) { this._spOpen = false; this._spD = null; } else if (this._g2Open) { this._g2Stop(); this._g2Open = null; } else if (this._icMsg) this._icMsg = null; else if (this._icSayOv) this._icSayOv = null;
     this._draw(true);
@@ -3006,7 +3015,8 @@ class QuintDashboard extends HTMLElement {
   _leave() { this._hOff(); try { history.back(); } catch (e) {} }
   _onPop(e) {
     const st = e.state, n = st && typeof st.qn === "number" ? st.qn : null, keep = () => { try { history.pushState({ qn: this._hd }, ""); } catch (er) {} };
-    if (this._ov()) { this._ovClose(); if (n === null) this._hd = 0; keep(); return; }
+    if (this._ovSkip) { this._ovSkip = false; return; }
+    if (this._ov()) { this._ovPushed = false; this._ovClose(); if (n === null) { this._hd = 0; keep(); } return; }
     if (n === null) {
       if (this.getAttribute("data-dev") === "desktop" || this._exitArm) { this._exitArm = false; return this._leave(); }
       this._exitArm = true; this._toast("Press back again to exit");
@@ -6375,6 +6385,7 @@ class QuintDashboard extends HTMLElement {
 
   /* ---------- render ---------- */
   _draw(force) {
+    this._bkSync();
     if (!this._h || !this._loaded || this._mv || this._hold) return;
     this._applyTs(); this._syncSv(); this._titles();
     const ae = this.shadowRoot.activeElement;
