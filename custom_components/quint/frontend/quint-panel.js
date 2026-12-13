@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.103.0";
+const VER = "1.103.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1343,7 +1343,11 @@ class QuintDashboard extends HTMLElement {
   _sndRoute() { const m = this._sndM(); return m === "route" ? true : m === "std" ? false : this._isApp(); }
   _vAll() { const a = []; const c = this._camVideo(); if (c) a.push(c); this._tileVideos().forEach((v) => a.push(v)); return a; }
   _vInfo() {
-    const v = this._vAll()[0]; if (!v) return "open the camera to see";
+    const v = this._vAll()[0];
+    if (!v) { const o = this._vSeen; if (!o) return "open the camera or the intercom tile, then come back here"; const m = Math.max(1, Math.round((Date.now() - o.t) / 60000)); return "last seen " + (m < 2 ? "a moment ago" : m + " minutes ago") + ": " + o.s; }
+    return this._vDesc(v);
+  }
+  _vDesc(v) {
     const r = v.__qr, tr = v.srcObject && v.srcObject.getAudioTracks ? v.srcObject.getAudioTracks().length : null;
     return (this._vOn(v) ? "sound on" : "sound off") + (r ? ", page audio" : ", video audio") + ", volume " + Math.round((r ? r.g.gain.value : v.volume) * 100) + "%" + (tr === null ? "" : tr ? ", the camera sends audio" : ", the camera sends no audio") + (this._ac ? ", engine " + this._ac.state : "");
   }
@@ -1402,7 +1406,7 @@ class QuintDashboard extends HTMLElement {
       const pr = v.play(); if (pr && pr.then) pr.then(() => { if (this._camBlk && !v.muted) { this._camBlk = false; this._last = null; this._draw(true); } }, () => { if (this._vRoute(v, true)) { this._camBlk = false; this._last = null; this._draw(true); return; } v.muted = true; try { v.play().catch(() => {}); } catch (e) {} });
     } catch (e) {}
   }
-  _camSndTick() { if (!this._cam) { this._camBlk = false; this._camAud = ""; this._camNoA = 0; return; } if (!this._camBlk) this._camSndApply(); this._camAudChk(); }
+  _camSndTick() { try { const v0 = this._vAll()[0]; if (v0) this._vSeen = { t: Date.now(), s: this._vDesc(v0) }; } catch (e) {} if (!this._cam) { this._camBlk = false; this._camAud = ""; this._camNoA = 0; return; } if (!this._camBlk) this._camSndApply(); this._camAudChk(); }
   /* tells why there is no sound: the phone waits for a tap, or the camera sends no audio at all to Home Assistant */
   _camAudChk() {
     const v = this._camVideo(); let msg = "";
@@ -5972,7 +5976,7 @@ class QuintDashboard extends HTMLElement {
       const pers = this._ntfPers();
       body = sec("Your notifications", pers ? "this device only" : "using the shared setting", ntfRows(this._ntf(), "data-sc", true) + (pers ? row("Shared setting", "forget the choices on this device", '<button class="sbtn" data-sc="ntfd|">Same as shared</button>') : "")) +
         sec("Try it", "see how an alert looks on this screen", row("Send a test notification", "", '<button class="sbtn" data-ntf="test">Send test</button>')) +
-        this._devSec(sec, row) +
+        (adm ? this._devSec(sec, row) : "") +
         (adm ? this._pushSec(sec, row, tg) : "") +
         (adm ? sec("Camera sound for everyone", "the starting choice on every screen and phone. A person can still change it with the speaker button on their own device",
           row("Big camera", "play the sound of the camera when the big camera opens", tg(!(c.snd && c.snd.cam === false), `data-s="snd|cam|${c.snd && c.snd.cam === false ? 1 : 0}"`)) +
