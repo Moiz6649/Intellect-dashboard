@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.104.0";
+const VER = "1.105.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1293,6 +1293,8 @@ class QuintDashboard extends HTMLElement {
     const v = this.shadowRoot && this.shadowRoot.querySelector("video[data-cvv]");
     if (!v || !this._cvstream || v.srcObject === this._cvstream) return;
     v.srcObject = this._cvstream; v.volume = 1; v.muted = !this._camSndPref();
+    v.addEventListener("playing", () => this._camSndApply(), { once: true });
+    if (this._camSndPref() && this._sndRoute()) { v.muted = true; try { const p0 = v.play(); if (p0 && p0.catch) p0.catch(() => {}); } catch (e) {} if (this._vRoute(v, true)) return; v.muted = false; }
     try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.muted = true; try { v.play().catch(() => {}); } catch (e) {} if (!this._camBlk) { this._camBlk = true; this._last = null; this._draw(true); } }); } catch (e) {}
   }
   async _cvStart(id) {
@@ -1339,7 +1341,8 @@ class QuintDashboard extends HTMLElement {
     this._tileBlk = false; this._last = null; this._draw(true);
     if (on) this._tileSndApply();
   }
-  _camSndPref() { try { const v = localStorage.getItem("quint_camsnd"); if (v === "1" || v === "0") return v === "1"; } catch (e) {} return !(this._c.snd && this._c.snd.cam === false); }
+  /* the sound is on every time the camera opens; a mute with the speaker button lasts until the camera is closed */
+  _camSndPref() { if (this._camMuted === true) return false; if (this._camMuted === false) return true; return !(this._c.snd && this._c.snd.cam === false); }
   _camVideo() { const w = this.shadowRoot && this.shadowRoot.querySelector(".camv video[data-cvv]"); if (w) return w; const h = this.shadowRoot && this.shadowRoot.querySelector(".camv .hav[data-ha]"); return h ? this._deep(h, "video") : null; }
   /* the Home Assistant app (Android WebView) often keeps a video silent even after a tap; there the sound is sent through the page's own audio engine, which the first tap has already switched on */
   _isApp() { try { return /Home ?Assistant|;\s?wv\)/i.test(navigator.userAgent || "") || !!window.externalApp || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.getExternalAuth); } catch (e) { return false; } }
@@ -1429,7 +1432,7 @@ class QuintDashboard extends HTMLElement {
   }
   _camSndToggle() {
     const on = !(this._camSndPref() && !this._camBlk);
-    try { localStorage.setItem("quint_camsnd", on ? "1" : "0"); } catch (e) {}
+    this._camMuted = !on;
     this._camBlk = false;
     const v = this._camVideo();
     if (v) { if (on) { if (!(this._sndRoute() && this._vRoute(v, true))) { v.muted = false; v.volume = 1; try { const pr = v.play(); if (pr && pr.catch) pr.catch(() => { this._vRoute(v, true); }); } catch (e) {} } } else this._vSet(v, false); }
@@ -1548,11 +1551,12 @@ class QuintDashboard extends HTMLElement {
     document.addEventListener("visibilitychange", this._visf);
     /* phones and the Home Assistant app only allow sound after a tap: the first touch switches the alert sound on */
     this._auf = () => { this._audioUnlock(); this._camSndGesture(); };
+    this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
     this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); }, 1000);
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
-  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
+  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._iv7); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
   set panel(p) { this._title = (p && p.config && p.config.title) || "Quint"; this._neon = (p && p.config && p.config.neon) || this._neon || null; }
   set narrow(n) { if (n === this._narrow) return; this._narrow = n; this._draw(true); }
   set route(r) {}
@@ -5323,7 +5327,8 @@ class QuintDashboard extends HTMLElement {
   }
   _camView() {
     const id = this._cam, s = id && this._h.states[id];
-    if (!s || !s.attributes.entity_picture) { if (this._cvKey) this._cvStop(); this._cvBad = null; return ""; }
+    if (!s || !s.attributes.entity_picture) { if (this._cvKey) this._cvStop(); this._cvBad = null; if (!id) { this._camMuted = undefined; this._camOpenId = false; } return ""; }
+    if (this._camOpenId !== true) { this._camOpenId = true; this._camFast = Date.now() + 12000; }
     const E = (t) => this._esc(t), cams = this._camList();
     const snap = this._h.hassUrl(s.attributes.entity_picture), stream = snap.replace("/camera_proxy/", "/camera_proxy_stream/");
     if (this._camId !== id) { this._camId = id; this._camSince = Date.now(); }
@@ -5989,7 +5994,7 @@ class QuintDashboard extends HTMLElement {
         sec("Try it", "see how an alert looks on this screen", row("Send a test notification", "", '<button class="sbtn" data-ntf="test">Send test</button>')) +
         (adm ? this._devSec(sec, row) : "") +
         (adm ? this._pushSec(sec, row, tg) : "") +
-        (adm ? sec("Camera sound for everyone", "the starting choice on every screen and phone. A person can still change it with the speaker button on their own device",
+        (adm ? sec("Camera sound for everyone", "whether the big camera starts with sound. A person can mute it with the speaker button until the camera is closed",
           row("Big camera", "play the sound of the camera when the big camera opens", tg(!(c.snd && c.snd.cam === false), `data-s="snd|cam|${c.snd && c.snd.cam === false ? 1 : 0}"`)) +
           row("Intercom tile", "show the live picture with sound on the intercom tile (off: the tile has the quiet picture and a speaker button)", tg(!!(c.snd && c.snd.tile === true), `data-s="snd|tile|${c.snd && c.snd.tile === true ? 0 : 1}"`))) : "") +
         (adm ? sec("Shared setting for everyone", "what everybody gets unless they choose their own", ntfRows(this._ntf0(), "data-s", false)) : "");
