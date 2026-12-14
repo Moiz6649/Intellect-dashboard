@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.103.2";
+const VER = "1.104.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1274,7 +1274,12 @@ class QuintDashboard extends HTMLElement {
   }
   /* sound of the big camera: the picture card of Home Assistant starts muted, so Quint turns the sound on (and keeps it on) and offers a Sound button, because phones only allow sound after a tap */
   /* the big camera through the WebRTC of Home Assistant (chosen per intercom): low delay and sound. If Home Assistant cannot do it for this camera, the normal camera stream is shown instead */
-  _cvOn(ic, id) { return !!(ic && ic.view === "webrtc" && ic.camera === id && typeof RTCPeerConnection === "function" && !(this._cvBad || new Set()).has(id)); }
+  /* automatic: inside an app any camera is played by Quint's own WebRTC player, so its sound is under Quint's control; elsewhere the standard picture is kept. An intercom can force either way */
+  _cvOn(ic, id) {
+    if (!id || typeof RTCPeerConnection !== "function" || (this._cvBad || new Set()).has(id)) return false;
+    const v = ic && ic.camera === id ? ic.view : "";
+    return v === "webrtc" ? true : v === "std" ? false : this._isApp();
+  }
   _cvStop() {
     this._cvtok = (this._cvtok || 0) + 1;
     try { if (this._cvpc) { this._cvpc.ontrack = null; this._cvpc.onconnectionstatechange = null; this._cvpc.close(); } } catch (e) {}
@@ -1292,7 +1297,7 @@ class QuintDashboard extends HTMLElement {
   }
   async _cvStart(id) {
     const tok = (this._cvtok = (this._cvtok || 0) + 1), live = () => tok === this._cvtok && this._cam === id;
-    const fail = (m) => { if (!live()) return; (this._cvBad = this._cvBad || new Set()).add(id); this._cvStop(); this._toast("Home Assistant WebRTC is not available for this camera" + (m ? ": " + m : "") + ". Showing the camera stream."); this._last = null; this._draw(true); };
+    const fail = (m) => { if (!live()) return; (this._cvBad = this._cvBad || new Set()).add(id); this._cvStop(); const ic0 = this._icList().find((x) => x.camera === id); if (ic0 && ic0.view === "webrtc") this._toast("Home Assistant WebRTC is not available for this camera" + (m ? ": " + m : "") + ". Showing the camera stream."); this._last = null; this._draw(true); };
     this._cvSet("Connecting…");
     try {
       let cfg = {};
@@ -4294,7 +4299,7 @@ class QuintDashboard extends HTMLElement {
     const H = this._h.states, E = (t) => this._esc(t), cam = ic.camera && H[ic.camera], ring = this._ringing(ic), door = this._arm === "door:" + ic.id, dr = this._icDoor(ic);
     const pic = cam && cam.attributes.entity_picture && !["unavailable", "unknown"].includes(cam.state) ? this._h.hassUrl(cam.attributes.entity_picture) : "", snap = pic ? "" : this._icSnap(ic);
     const tLive = !!pic && this._tileSndPref() && this._haOn() && !this._camFb && !(this._haBad || new Set()).has(ic.camera), tOn = tLive && !this._tileBlk;
-    const tBtn = pic && this._haOn() ? `<button class="tsnd ${tOn ? "on" : ""}" data-s="tilesnd|1" title="${tOn ? "Sound on. Tap to mute" : "Tap to hear the camera"}" aria-label="${tOn ? "Mute" : "Turn sound on"}">${tOn ? VOL_I : VMUTE_I}</button>` : "";
+    const tBtn = pic && !this._haOn() ? `<button class="tsnd" data-cam="${E(ic.camera)}" title="Open with sound" aria-label="Open with sound">${VMUTE_I}</button>` : pic && this._haOn() ? `<button class="tsnd ${tOn ? "on" : ""}" data-s="tilesnd|1" title="${tOn ? "Sound on. Tap to mute" : "Tap to hear the camera"}" aria-label="${tOn ? "Mute" : "Turn sound on"}">${tOn ? VOL_I : VMUTE_I}</button>` : "";
     const view = pic ? `<div class="cvw" data-cam="${ic.camera}">${tLive ? this._haHost(ic.camera, false, pic) : `<img class="cam" data-src="${pic}" src="${pic}">`}<span class="cn">${E(this._nm(ic.camera))}</span><span class="live">${ring ? "Ringing" : "Live"}</span><span class="xp">⤢</span>${tBtn}</div>`
       : snap ? `<div class="cvw" style="cursor:default"><img class="cam" src="${snap}"><span class="cn">${E(this._nm(ic.image))}</span><span class="live">${ring ? "Ringing" : "Snapshot"}</span></div>` : `<div class="cvw" style="cursor:default;font-size:44px">${PHONE_I}</div>`;
     const b = (kind, ico, t, cls) => `<button class="icb ${cls || ""}" data-ic="${kind}|${E(ic.id)}">${ico}<span>${t}</span></button>`;
@@ -4425,7 +4430,7 @@ class QuintDashboard extends HTMLElement {
         return sec("Settings of " + E(this._icName(ic)), "",
           row("Name", "", txt("name", "Intercom")) +
           row("Camera", "the video of your door station", `<select data-icf="camera"><option value="">(none)</option>${cams.map((i) => `<option value="${E(i)}" ${ic.camera === i ? "selected" : ""}>${E(this._nm(i))}</option>`).join("")}</select>`) +
-          row("Camera picture", "how the big camera is shown. Home Assistant WebRTC has the lowest delay and plays the sound of the camera. If it does not work for this camera, the normal camera stream is shown instead", `<select data-icf="view"><option value="" ${ic.view !== "webrtc" ? "selected" : ""}>Camera stream (standard)</option><option value="webrtc" ${ic.view === "webrtc" ? "selected" : ""}>Home Assistant WebRTC</option></select>`) +
+          row("Camera picture", "how the big camera is shown. Home Assistant WebRTC has the lowest delay and plays the sound of the camera. Automatic uses it inside an app. If it does not work for this camera, the normal camera stream is shown instead", `<select data-icf="view"><option value="" ${!ic.view ? "selected" : ""}>Automatic (WebRTC in an app)</option><option value="webrtc" ${ic.view === "webrtc" ? "selected" : ""}>Home Assistant WebRTC</option><option value="std" ${ic.view === "std" ? "selected" : ""}>Camera stream (standard)</option></select>`) +
           row("Door snapshot", "UniFi Access readers have no live video: choose the image entity of the door, for example image.front_door_thumbnail. It is shown when no camera is chosen", txt("image", "image.front_door_thumbnail")) +
           row("Doorbell sensor", "optional: a binary_sensor or event that rings", txt("bell", "binary_sensor.doorbell")) +
           row("Door status", "optional: the door contact, lock or cover, so the tile shows Door open or Door closed. Left empty, a lock, cover or contact sensor chosen as the open-door action is used", txt("state", "binary_sensor.front_door")) +
