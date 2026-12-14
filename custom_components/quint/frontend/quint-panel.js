@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.105.0";
+const VER = "1.105.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1324,7 +1324,8 @@ class QuintDashboard extends HTMLElement {
     } catch (e) { fail(e && (e.message || e.code)); }
   }
   /* sound on the intercom tile: off until you tap the speaker, then the tile shows the live picture with sound; tap again to mute */
-  _tileSndPref() { try { const v = localStorage.getItem("quint_tilesnd"); if (v === "1" || v === "0") return v === "1"; } catch (e) {} return !!(this._c.snd && this._c.snd.tile === true); }
+  /* the intercom tile shows the quiet picture: sound belongs to the big camera (no speaker button on the tile) */
+  _tileSndPref() { return false; }
   _tileVideos() { return Array.from((this.shadowRoot && this.shadowRoot.querySelectorAll(".icm .cvw .hav[data-ha]")) || []).map((h) => this._deep(h, "video")).filter(Boolean); }
   _tileSndApply() {
     const vs = this._tileVideos(); if (!vs.length || !this._tileSndPref()) return;
@@ -3065,7 +3066,8 @@ class QuintDashboard extends HTMLElement {
     if (!t) return;
     const d = t.dataset;
     if (d.grp) { const i = d.grp.indexOf("|"); return this._grpDo(d.grp.slice(0, i), d.grp.slice(i + 1)); }
-    if ((d.cc || d.s || (d.tog && !d.tog.startsWith("menu"))) && !this._admin()) return;
+    /* settings buttons are for the admin; the camera sound and Live window buttons are for every user */
+    if ((d.cc || (d.s && !/^(camsnd|tilesnd|g2snd|g2mic|g2close|g2tab)\|/.test(d.s)) || (d.tog && !d.tog.startsWith("menu"))) && !this._admin()) return;
     if (d.sa) return this._secAct(d.sa);
     if (d.sp) return this._spKey(d.sp);
     if (d.sx) return this._sxKey(d.sx);
@@ -4303,7 +4305,7 @@ class QuintDashboard extends HTMLElement {
     const H = this._h.states, E = (t) => this._esc(t), cam = ic.camera && H[ic.camera], ring = this._ringing(ic), door = this._arm === "door:" + ic.id, dr = this._icDoor(ic);
     const pic = cam && cam.attributes.entity_picture && !["unavailable", "unknown"].includes(cam.state) ? this._h.hassUrl(cam.attributes.entity_picture) : "", snap = pic ? "" : this._icSnap(ic);
     const tLive = !!pic && this._tileSndPref() && this._haOn() && !this._camFb && !(this._haBad || new Set()).has(ic.camera), tOn = tLive && !this._tileBlk;
-    const tBtn = pic && !this._haOn() ? `<button class="tsnd" data-cam="${E(ic.camera)}" title="Open with sound" aria-label="Open with sound">${VMUTE_I}</button>` : pic && this._haOn() ? `<button class="tsnd ${tOn ? "on" : ""}" data-s="tilesnd|1" title="${tOn ? "Sound on. Tap to mute" : "Tap to hear the camera"}" aria-label="${tOn ? "Mute" : "Turn sound on"}">${tOn ? VOL_I : VMUTE_I}</button>` : "";
+    const tBtn = "";
     const view = pic ? `<div class="cvw" data-cam="${ic.camera}">${tLive ? this._haHost(ic.camera, false, pic) : `<img class="cam" data-src="${pic}" src="${pic}">`}<span class="cn">${E(this._nm(ic.camera))}</span><span class="live">${ring ? "Ringing" : "Live"}</span><span class="xp">⤢</span>${tBtn}</div>`
       : snap ? `<div class="cvw" style="cursor:default"><img class="cam" src="${snap}"><span class="cn">${E(this._nm(ic.image))}</span><span class="live">${ring ? "Ringing" : "Snapshot"}</span></div>` : `<div class="cvw" style="cursor:default;font-size:44px">${PHONE_I}</div>`;
     const b = (kind, ico, t, cls) => `<button class="icb ${cls || ""}" data-ic="${kind}|${E(ic.id)}">${ico}<span>${t}</span></button>`;
@@ -5995,8 +5997,7 @@ class QuintDashboard extends HTMLElement {
         (adm ? this._devSec(sec, row) : "") +
         (adm ? this._pushSec(sec, row, tg) : "") +
         (adm ? sec("Camera sound for everyone", "whether the big camera starts with sound. A person can mute it with the speaker button until the camera is closed",
-          row("Big camera", "play the sound of the camera when the big camera opens", tg(!(c.snd && c.snd.cam === false), `data-s="snd|cam|${c.snd && c.snd.cam === false ? 1 : 0}"`)) +
-          row("Intercom tile", "show the live picture with sound on the intercom tile (off: the tile has the quiet picture and a speaker button)", tg(!!(c.snd && c.snd.tile === true), `data-s="snd|tile|${c.snd && c.snd.tile === true ? 0 : 1}"`))) : "") +
+          row("Big camera", "play the sound of the camera when the big camera opens", tg(!(c.snd && c.snd.cam === false), `data-s="snd|cam|${c.snd && c.snd.cam === false ? 1 : 0}"`))) : "") +
         (adm ? sec("Shared setting for everyone", "what everybody gets unless they choose their own", ntfRows(this._ntf0(), "data-s", false)) : "");
     } else if (tab === "general") {
       const bg = { preset: "midnight", mode: "preset", dim: 0, blur: 0, ...(c.bg || {}) }, dv = localStorage.getItem("quint_dev") || "auto";
