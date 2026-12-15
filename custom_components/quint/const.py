@@ -1,5 +1,5 @@
 """Constants for Quint Dashboard."""
 DOMAIN = "quint"
-VERSION = "1.106.0"
+VERSION = "1.106.1"
 PANEL_PATH = "quint"
 STATIC_URL = "/quint_static"

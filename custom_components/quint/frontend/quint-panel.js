@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.106.0";
+const VER = "1.106.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -902,6 +902,24 @@ input[type=file]::file-selector-button{border:0;border-radius:10px;padding:10px 
 /* every name and text is shown in full: long words wrap onto more lines and are never cut with an ellipsis */
 .scb span,.dbn small,.dkh b,.thn b,.mxv,.mxn,.mxl,.rw .nmx,.mt .tt,.wm .wn,.shc .nm,.lr .ln,.ltn b,nav button.t span,.amo .aft b,.amo .aft span,.mi span,.pmpill b,.pmpill small,.pmcap small,.han,.h3eb span,.pt .pn,.ptl span,.dbn b,.scs .scb span,.ptg.scq .ptl span,.mxc.dvn .mxv,.mxs.dvg .mxl,.dbt.gt .dbn small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;overflow-wrap:anywhere;line-height:1.2;max-width:100%}
 .lr .ln{text-align:left;height:auto}
+/* a tile grows with its text instead of cutting it */
+.mxs.g.dbd{grid-auto-rows:minmax(calc(62px*var(--mxk,1)),auto)}
+.dbt{overflow:visible}
+.dbt.dv{overflow:hidden}
+/* on = a coloured card, off = a quiet grey card; scenes the same */
+.dbt.on,.bc.mxc.on{background:color-mix(in srgb,var(--c,#e8c98f) 20%,rgba(22,28,46,.94));border-color:color-mix(in srgb,var(--c,#e8c98f) 60%,transparent)}
+.dbt.off{opacity:1;background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.07)}
+.dbt.off .dbi{background:rgba(255,255,255,.06);color:#8f98ad}
+.dbt.off .dbn b{color:#a3abbd}
+.dbt.off .dbn small{color:#7f889b}
+.bc.mxc:not(.on){background:rgba(255,255,255,.035)}
+.scb.on{background:var(--ac);color:#10131c;border-color:var(--ac)}
+.scb:not(.on){background:rgba(255,255,255,.04);color:#a9b2c6;border-color:rgba(255,255,255,.1)}
+.scb:not(.on) i{border-color:#8f98ad}
+.ptl.on{background:color-mix(in srgb,var(--ac) 34%,#14203f);box-shadow:inset 0 0 0 2px var(--ac)}
+.ptl.on i,.ptl.on span{color:var(--ac)}
+.ptl.sct:not(.on){background:rgba(255,255,255,.05)}
+.ptl.sct:not(.on) i,.ptl.sct:not(.on) span{color:#a9b2c6}
 `;
 
 class QuintDashboard extends HTMLElement {
