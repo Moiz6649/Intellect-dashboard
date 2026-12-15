@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.107.1";
+const VER = "1.107.2";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2169,9 +2169,9 @@ class QuintDashboard extends HTMLElement {
     this._c.devCards = all;
   }
   _devName(d) { return this._devCfg(d).name || d.name; }
-  _devHome() { return this._devOrder(this._devList().filter((d) => this._devCfg(d).home)); }
+  _devHome() { return this._devOrder(this._devList().filter((d) => this._devCfg(d).home && this._devAdded(d))); }
   /* the cards of a room: devices whose own kind (lights, shades, climate...) the room page already shows as tiles are left out */
-  _devRoomCards(rid) { const L = this._svcs(); return this._devOrder(this._devList().filter((d) => d.room === rid && this._devCfg(d).room && !(this._svcOf(d.main) && L.includes(this._svcOf(d.main))))); }
+  _devRoomCards(rid) { const L = this._svcs(); return this._devOrder(this._devList().filter((d) => d.room === rid && this._devCfg(d).room && this._devAdded(d) && !(this._svcOf(d.main) && L.includes(this._svcOf(d.main))))); }
   /* the devices of the home page: the KNX devices that already sit in the lights / shades tile are not repeated */
   _devHomeList(phone) { return this._devHome().filter((d) => !(d.kd && !phone && this._kdHomeMerge() && this._kdSvcOk(this._kdHomeKey(d.kd.kind)))); }
   /* the phone keeps a heading for them; on the computer they are tiles of the grid itself (see _mxBuild) */
@@ -2197,8 +2197,14 @@ class QuintDashboard extends HTMLElement {
   /* every Home Assistant device the person can add, with its category (made by itself from the kind of device) */
   _addable() {
     const S = this._h.states, EN = this._h.entities || {}, LB = { switch: ["switches", "Switches"], fan: ["fans", "Fans"], lock: ["locks", "Locks"] };
-    return Object.keys(S).map((id) => { const sv = this._svcOf(id), dom = id.split(".")[0], l = sv ? [sv, (SV[sv] || {}).n || sv] : LB[dom]; return l && !(this._c.hide || []).includes(id) && !(EN[id] && (EN[id].entity_category || EN[id].hidden || EN[id].disabled_by)) ? { id, k: l[0], n: l[1] } : null; }).filter(Boolean);
+    const out = Object.keys(S).map((id) => { const sv = this._svcOf(id), dom = id.split(".")[0], l = sv ? [sv, (SV[sv] || {}).n || sv] : LB[dom]; return l && !(this._c.hide || []).includes(id) && !(EN[id] && (EN[id].entity_category || EN[id].hidden || EN[id].disabled_by)) ? { id, k: l[0], n: l[1] } : null; }).filter(Boolean);
+    /* the other devices (sensors, KNX devices...) that can get a card of their own */
+    const seen = new Set(out.map((x) => x.id));
+    this._devList().forEach((d) => { if (seen.has(d.main) || d.ids.some((i) => seen.has(i))) return; const t = d.kd ? ["kd", "KNX devices"] : this._devType(d); out.push({ id: d.main, k: "dev:" + t[0], n: t[1], name: d.name }); });
+    return out;
   }
+  /* a device card needs the device to be added (a card that was placed before the panel became manual stays hidden until then) */
+  _devAdded(d) { return !this._manual() || [d.main, ...d.ids].some((i) => (this._c.added || []).includes(i)); }
   /* a manual panel starts empty: the administrator is pointed to where devices are added */
   _addHint() {
     if (!this._admin() || !this._manual() || (this._c.added || []).length || this._c.noAddHint) return "";
@@ -6214,13 +6220,13 @@ class QuintDashboard extends HTMLElement {
       const shown = all.filter((d) => !q || this._devName(d).toLowerCase().includes(q) || d.name.toLowerCase().includes(q) || d.ids.some((i) => i.includes(q))).slice(0, 500);
       const pv = (nH ? this._devHome() : all).slice(0, 4);
       const man = this._manual(), AD = this._addable(), got = new Set(c.added || []), GA = {};
-      AD.filter((x) => !q || x.id.toLowerCase().includes(q) || this._nm(x.id).toLowerCase().includes(q)).forEach((x) => { (GA[x.k] = GA[x.k] || { n: x.n, l: [] }).l.push(x); });
+      AD.filter((x) => !q || x.id.toLowerCase().includes(q) || (x.name || this._nm(x.id)).toLowerCase().includes(q)).forEach((x) => { (GA[x.k] = GA[x.k] || { n: x.n, l: [] }).l.push(x); });
       const rn = (id) => { const r = rooms.find((y) => y.id === this._roomOf(id)); return r ? " · " + r.name : ""; };
       const addSec = sec("Your devices", man ? `${AD.filter((x) => got.has(x.id)).length} added · the categories (Lighting, Shades, Climate...) appear by themselves when they hold a device` : "every device of Home Assistant shows by itself",
         row("Add devices myself", "On: nothing shows in Quint until you add it here. Off: every device of Home Assistant shows by itself", tg(man, 'data-s="manual|1"')) +
         (man ? row("Search", "filter by name or entity id", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) +
           (Object.keys(GA).length ? `<div class="btns" style="margin:2px 0 4px"><button data-s="addnone|1">Remove all</button></div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has no light, shade, thermostat, camera, lock, switch or fan to add.</div>') +
-          Object.keys(GA).sort((a, b) => GA[a].n.localeCompare(GA[b].n)).map((k) => { const g = GA[k], all = g.l.every((x) => got.has(x.id)); return `<div class="lbl" style="padding:12px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" data-s="addcat|${E(k)}" style="width:auto;padding:0 12px">${all ? "Remove all" : "Add all"}</button></div>` + g.l.slice(0, 150).map((x) => row(E(this._nm(x.id)), E(x.id + rn(x.id)), tg(got.has(x.id), `data-s="addev|${E(x.id)}"`))).join("") + (g.l.length > 150 ? `<div class="lbl" style="padding:4px 4px 8px">The first 150 are shown. Search to find the others.</div>` : ""); }).join("") : ""));
+          Object.keys(GA).sort((a, b) => GA[a].n.localeCompare(GA[b].n)).map((k) => { const g = GA[k], all = g.l.every((x) => got.has(x.id)); return `<div class="lbl" style="padding:12px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" data-s="addcat|${E(k)}" style="width:auto;padding:0 12px">${all ? "Remove all" : "Add all"}</button></div>` + g.l.slice(0, 150).map((x) => row(E(x.name || this._nm(x.id)), E(x.id + rn(x.id)), tg(got.has(x.id), `data-s="addev|${E(x.id)}"`))).join("") + (g.l.length > 150 ? `<div class="lbl" style="padding:4px 4px 8px">The first 150 are shown. Search to find the others.</div>` : ""); }).join("") : ""));
       body = addSec + sec("How the cards look", "one look for every card; a single card can have its own look below",
           row("Card look", "Tile: a small tile with its own controls (a bar for lights, buttons for shades, a gauge for climate). Big card: a large card with the state in big letters. Mini: a one-line tile that shows only the state", seg([["tile", "Tile"], ["card", "Big card"], ["mini", "Mini"]], o.look, "devlook")) +
           row("Order", "how the cards are sorted", seg([["name", "Name"], ["room", "Room"], ["type", "Type"]], o.sort, "devsort"))) +
