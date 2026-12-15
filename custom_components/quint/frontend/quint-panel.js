@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.105.1";
+const VER = "1.106.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -899,6 +899,9 @@ input[type=file]::file-selector-button{border:0;border-radius:10px;padding:10px 
 :host([data-wide="1"]) .rl .ft{display:block}
 :host([data-wide="1"]) .ah h1{font-size:clamp(46px,5vw,66px)}
 :host([data-wide="1"]) .chips{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* every name and text is shown in full: long words wrap onto more lines and are never cut with an ellipsis */
+.scb span,.dbn small,.dkh b,.thn b,.mxv,.mxn,.mxl,.rw .nmx,.mt .tt,.wm .wn,.shc .nm,.lr .ln,.ltn b,nav button.t span,.amo .aft b,.amo .aft span,.mi span,.pmpill b,.pmpill small,.pmcap small,.han,.h3eb span,.pt .pn,.ptl span,.dbn b,.scs .scb span,.ptg.scq .ptl span,.mxc.dvn .mxv,.mxs.dvg .mxl,.dbt.gt .dbn small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;overflow-wrap:anywhere;line-height:1.2;max-width:100%}
+.lr .ln{text-align:left;height:auto}
 `;
 
 class QuintDashboard extends HTMLElement {
