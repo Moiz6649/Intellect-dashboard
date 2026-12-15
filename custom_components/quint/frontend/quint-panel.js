@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.107.0";
+const VER = "1.107.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -928,6 +928,11 @@ input[type=file]::file-selector-button{border:0;border-radius:10px;padding:10px 
 .mxs.g.mxp{grid-auto-rows:minmax(calc(118px*var(--z,1)*var(--mxk,1)),auto)}
 .mxs.g:not(.mcd)>.bc.mxc{overflow:visible;gap:6px}
 :host([data-dev="phone"]) .app{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+/* phone room tiles: a tile that is on (scene, All on, Lighting with a light on, shades open, music playing) is filled with its own colour */
+.ptl{--c:var(--ac)}
+.ptl.on{background:color-mix(in srgb,var(--c) 62%,#0e1528);box-shadow:inset 0 0 0 2px var(--c),0 6px 18px -6px color-mix(in srgb,var(--c) 70%,transparent)}
+.ptl.on i,.ptl.on span,.ptl.pwr.on i,.ptl.pwr.on span,.ptl.sct.on i,.ptl.sct.on span{color:#fff}
+.ptl.on small{background:rgba(0,0,0,.35);color:#fff}
 `;
 
 class QuintDashboard extends HTMLElement {
@@ -5235,11 +5240,11 @@ class QuintDashboard extends HTMLElement {
       const part = sec.filter((h) => h.includes(`data-sk="${E(svc)}"`));
       return `<div class="area proom"><div class="rm2"><div class="abody">${part.join("") || `<div class="bc">Nothing here.</div>`}</div></div></div>`;
     }
-    const tl = (k, go, ico, nm, sub, cls) => `<button class="ptl ${cls || ""}" data-id="rt:${E(k)}" ${go}><i>${ico}</i><span>${E(nm)}</span>${sub ? `<small>${E(sub)}</small>` : ""}</button>`;
+    const tl = (k, go, ico, nm, sub, cls, col) => `<button class="ptl ${cls || ""}" data-id="rt:${E(k)}" ${col ? `style="--c:${col}"` : ""} ${go}><i>${ico}</i><span>${E(nm)}</span>${sub ? `<small>${E(sub)}</small>` : ""}</button>`;
     const all = lights.join(","), n = lights.filter((i) => st(i) === "on").length;
     const scs = [...(this._c.noScenes ? [] : this._myScenes().filter((y) => y.room === rid && this._sceneOk(y))).map((y) => `<button class="ptl sct ${this._sceneOn(y) ? "on" : ""}" data-id="sc:${y.sc}:${y.id}" data-sc="run|${y.sc}:${y.id}"><i>${GRID_I}</i><span>${E(y.name)}</span></button>`),
       ...Object.keys(H).filter((i) => i.startsWith("scene.") && !this._c.hide.includes(i) && this._roomOf(i) === rid).map((i) => `<button class="ptl sct" data-id="sc:${i}" data-act="scene.turn_on" data-e="${i}"><i>${GRID_I}</i><span>${E(this._nm(i))}</span></button>`)];
-    const pw = lights.length ? [tl("allon", `data-act="light.turn_on" data-e="${all}"`, ICONS.power, "All on", n ? n + " on" : "", "pwr on"), tl("alloff", `data-act="light.turn_off" data-e="${all}"`, ICONS.power, "All off", "", "pwr")] : [];
+    const pw = lights.length ? [tl("allon", `data-act="light.turn_on" data-e="${all}"`, ICONS.power, "All on", n ? n + " on" : "", "pwr" + (n === lights.length ? " on" : "")), tl("alloff", `data-act="light.turn_off" data-e="${all}"`, ICONS.power, "All off", "", "pwr" + (n === 0 ? " on" : ""))] : [];
     const scn = pw.length || scs.length ? `<div class="psec"><span>Scenes</span></div><div class="ptg">${pw.join("")}${scs.join("")}</div>` : "";
     const dial = (id) => {
       const a = H[id].attributes, off = ["off", "unavailable", "unknown"].includes(st(id)), tg = a.temperature, cu = a.current_temperature, step = a.target_temp_step || 0.5, act = a.hvac_action;
@@ -5249,10 +5254,11 @@ class QuintDashboard extends HTMLElement {
       const info = [act && act !== "idle" ? act : off ? "off" : st(id), a.fan_mode ? "fan " + a.fan_mode : "", a.current_humidity != null ? a.current_humidity + "% humidity" : ""].filter(Boolean);
       return `<div class="dial ${tint}" data-id="cl:${E(id)}" ${this._tileGo("climate")}><svg class="dr" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="d0" stroke-dasharray="${arc} ${C}" transform="rotate(135 60 60)"/><circle cx="60" cy="60" r="52" class="d1" stroke-dasharray="${(arc * pr).toFixed(1)} ${C}" transform="rotate(135 60 60)"/></svg><div class="dv"><b>${v != null ? this._fmt(v) + "°" : "–"}</b>${cu != null ? `<small>${this._fmt(cu)}°</small>` : ""}</div><div class="di">${info.map((y) => `<div>${E(y)}</div>`).join("")}${cl.length > 1 ? `<div class="dn">${E(this._nm(id))}</div>` : ""}</div>${tg != null && !off ? `<div class="dpm"><button data-act="climate.set_temperature" data-e="${id}" data-x='${t(-step)}'>−</button><button data-act="climate.set_temperature" data-e="${id}" data-x='${t(step)}'>+</button></div>` : ""}</div>`;
     };
-    const comfort = cl.length ? `<div class="psec"><span>Comfort</span></div>${cl.map(dial).join("")}` : "";
+    const comfort = cl.length ? `<div class="psec"><span>Comfort</span></div>${cl.map((id) => (this._thOn() ? `<div class="grid">${this._kw("e:" + id, this._card(id))}</div>` : dial(id))).join("")}` : "";
     const go = (s) => `data-go='${JSON.stringify({ p: "room", room: rid, svc: s })}'`;
     const sub = { lights: lights.length ? `${n} of ${lights.length} on` : "", shades: avg != null ? avg + "% open" : "", media: (() => { const m = this._ents("media", rid).filter((i) => ["playing", "paused", "on"].includes(st(i))); return m.length ? "playing" : ""; })() };
-    const tiles = L.filter((s) => s !== "climate" && has(room, s) && !(isCs(s) && !this._csItems(rid, s).some((y) => !y.it.tile))).map((s) => tl(s, go(s), SV[s].i, SV[s].n, sub[s] || ""));
+    const actv = { lights: n > 0, shades: avg != null && avg > 0, media: !!sub.media };
+    const tiles = L.filter((s) => s !== "climate" && has(room, s) && !(isCs(s) && !this._csItems(rid, s).some((y) => !y.it.tile))).map((s) => tl(s, go(s), SV[s].i, SV[s].n, sub[s] || "", actv[s] ? "on" : "", SV[s].c));
     const pins = this._roomTiles(rid);
     return `<div class="area proom"><div class="rm2">${scn}${comfort}${tiles.length ? `<div class="psec"><span>Control</span></div><div class="ptg">${tiles.join("")}</div>` : ""}${pins.length ? `<div class="psec"><span>Pinned</span></div><div class="abody">${pins.join("")}</div>` : ""}${dev || ""}${!scn && !comfort && !tiles.length && !pins.length && !dev ? `<div class="bc">Nothing in this room yet.</div>` : ""}${adm ? `<div class="tile add" data-id="a:add" data-cc="open:${rid}"><div class="bdg" style="--c:#8d9ab8">＋</div><div class="nm">Add card</div></div>` : ""}</div></div>`;
   }
@@ -5292,6 +5298,8 @@ class QuintDashboard extends HTMLElement {
       } else if (s === "shades") {
         const all = sh.join(",");
         push(s, `<div class="bc span2" data-sk="shades" data-id="a:shades"><div class="bh" ${this._tileGo(s)}><span>${SV.shades.n}</span><span class="bs">${sh.length} window${sh.length === 1 ? "" : "s"}${avg != null ? " · " + avg + "% open" : ""}</span></div><div class="shg">${sh.map((i) => this._kw("e:" + i, this._shadeCard(i))).join("")}</div>${sh.length > 1 ? `<div class="btn3"><button data-act="cover.open_cover" data-e="${all}">Open all</button><button data-act="cover.set_cover_position" data-e="${all}" data-x='{"position":50}'>Half</button><button data-act="cover.close_cover" data-e="${all}">Close all</button></div>` : ""}</div>`);
+      } else if (s === "climate" && this._thOn()) {
+        push(s, `<div class="bc" data-sk="climate" data-id="a:climate"><div class="bh" ${this._tileGo(s)}><span>${SV.climate.n}</span>${cl.length > 1 ? `<span class="bs">${cl.length} thermostats</span>` : ""}</div><div class="grid">${cl.map((id) => this._kw("e:" + id, this._card(id))).join("")}</div></div>`);
       } else if (s === "climate") {
         const x = (v) => `{"temperature":${Math.round(v * 10) / 10}}`;
         const rows = cl.map((id) => {
@@ -5326,6 +5334,7 @@ class QuintDashboard extends HTMLElement {
         if (!has(room, s)) return;
         if (isCs(s)) { if (this._csItems(rid, s).some((x) => !x.it.tile) && by[s]) cells.push(by[s]); return; }
         if (s === "lights") { if (by[s]) cells.push(by[s]); return; }
+        if (s === "climate" && this._thOn()) { cl.forEach((id) => cells.push(cell(s, "climate:" + id, SV.climate.n, cl.length > 1 ? this._nm(id) : "", `<div class="grid">${this._kw("e:" + id, this._card(id))}</div>`))); return; }
         if (s === "climate") {
           const x = (v) => `{"temperature":${Math.round(v * 10) / 10}}`;
           cl.forEach((id) => {
