@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.106.1";
+const VER = "1.107.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -920,6 +920,14 @@ input[type=file]::file-selector-button{border:0;border-radius:10px;padding:10px 
 .ptl.on i,.ptl.on span{color:var(--ac)}
 .ptl.sct:not(.on){background:rgba(255,255,255,.05)}
 .ptl.sct:not(.on) i,.ptl.sct:not(.on) span{color:#a9b2c6}
+.dvc{margin:14px 2px 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.dvc:first-child{margin-top:4px}
+.bc.addh{display:block;padding:14px 16px}.bc.addh b{display:block;font-size:16px}.bc.addh .lbl{margin-top:4px;white-space:normal}
+/* phone: tiles grow with their words, nothing is cut, and the last card keeps room above the bottom edge */
+.mxs.g:not(.mcd):not(.dbd){grid-auto-rows:minmax(calc(142px*var(--z,1)*var(--mxk,1)),auto)}
+.mxs.g.mxp{grid-auto-rows:minmax(calc(118px*var(--z,1)*var(--mxk,1)),auto)}
+.mxs.g:not(.mcd)>.bc.mxc{overflow:visible;gap:6px}
+:host([data-dev="phone"]) .app{padding-bottom:max(18px,env(safe-area-inset-bottom))}
 `;
 
 class QuintDashboard extends HTMLElement {
@@ -1673,6 +1681,8 @@ class QuintDashboard extends HTMLElement {
     if (o.tiles) c.tiles = { ...(c.tiles || {}), ...o.tiles };
     if (o.devCards && typeof o.devCards === "object") { const dc = {}; Object.keys(o.devCards).slice(0, 2000).forEach((k) => { const x = o.devCards[k]; if (x && typeof x === "object") dc[k] = { ...(typeof x.home === "boolean" ? { home: x.home } : {}), ...(typeof x.room === "boolean" ? { room: x.room } : {}), ...(["tile", "card", "mini"].includes(x.look) ? { look: x.look } : {}), ...(typeof x.name === "string" && x.name ? { name: x.name.slice(0, 40) } : {}) }; }); c.devCards = dc; }
     if (["room", "home", "both", "none"].includes(o.devNew)) c.devNew = o.devNew;
+    if (typeof o.manual === "boolean") c.manual = o.manual;
+    if (Array.isArray(o.added)) c.added = o.added.filter((x) => typeof x === "string").slice(0, 3000);
     if (o.thermo && typeof o.thermo === "object") c.thermo = o.thermo;
     if (o.sec && typeof o.sec === "object") c.sec = o.sec;
     if ([1, 2, 3, 4, 9].includes(+o.scnCols)) c.scnCols = +o.scnCols;
@@ -1807,6 +1817,10 @@ class QuintDashboard extends HTMLElement {
       else if (k === "auto") w.ids = [];
       else if (k === "up" || k === "dn") { const l = [...(w.ids || [])], j = l.indexOf(id); if (j >= 0) { this._swap(l, j, k === "up" ? -1 : 1); w.ids = l; } }
     }
+    else if (a === "manual") { c.manual = !this._manual(); this._last = null; }
+    else if (a === "addev") { const l = new Set(c.added || []); l.has(v) ? l.delete(v) : l.add(v); c.added = [...l]; this._last = null; }
+    else if (a === "addcat") { const ids = this._addable().filter((x) => x.k === v).map((x) => x.id), l = new Set(c.added || []), all = ids.every((i) => l.has(i)); ids.forEach((i) => all ? l.delete(i) : l.add(i)); c.added = [...l]; this._last = null; }
+    else if (a === "addnone") { c.added = []; this._last = null; }
     else if (a === "devnew") { if (["room", "home", "both", "none"].includes(v)) c.devNew = v; this._last = null; }
     else if (a === "devcard") { const i = v.lastIndexOf("|"), key = v.slice(0, i), fl = v.slice(i + 1), d = this._devList().find((x) => x.key === key); if (d && (fl === "home" || fl === "room")) this._devCfgSet(key, { [fl]: !this._devCfg(d)[fl] }); this._last = null; }
     else if (a === "devbulk") { const [fl, on] = v.split("|"); if (fl === "home" || fl === "room") this._devList().forEach((d) => this._devCfgSet(d.key, { [fl]: on === "1" })); this._last = null; }
@@ -2084,10 +2098,14 @@ class QuintDashboard extends HTMLElement {
     if (d === "lock" || d === "alarm_control_panel") return "security";
     if (d === "binary_sensor" && SEC_BS.includes(dc)) return "security";
   }
+  /* devices are added by the person: nothing of Home Assistant shows up by itself (switch "Add devices myself" in Settings, Devices) */
+  _manual() { return this._c.manual !== false; }
+  _added(id) { return !this._manual() || (this._c.added || []).includes(id); }
+  _hid(id) { return (this._c.hide || []).includes(id) || !this._added(id); }
   _ents(svc, room) {
     if (!this._svOk(svc)) return [];
     const hu = this._c.hideUnavail && !this._admin(), S = this._h.states;
-    return Object.keys(S).filter((id) => this._svcOf(id) === svc && !this._c.hide.includes(id) && (!hu || S[id].state !== "unavailable") && (!room || this._roomOf(id) === room) && this._rmOk(this._roomOf(id)));
+    return Object.keys(S).filter((id) => this._svcOf(id) === svc && !this._hid(id) && (!hu || S[id].state !== "unavailable") && (!room || this._roomOf(id) === room) && this._rmOk(this._roomOf(id)));
   }
   _nm(id) { return this._h.states[id].attributes.friendly_name || id; }
   /* ---------- devices: every device of Home Assistant gets a card by itself; a tap opens the Home Assistant card of it ---------- */
@@ -2136,7 +2154,7 @@ class QuintDashboard extends HTMLElement {
   /* every device of Home Assistant has a card by itself: the card has its own place (home page, room), look and name */
   _devCfgAll() { return this._c.devCards || {}; }
   _devCfg(d) {
-    const o = this._devCfgAll()[d.key] || {}, nw = d.kd ? "room" : ["room", "home", "both", "none"].includes(this._c.devNew) ? this._c.devNew : "room";
+    const o = this._devCfgAll()[d.key] || {}, nw = ["room", "home", "both", "none"].includes(this._c.devNew) ? this._c.devNew : "none";
     return { home: o.home != null ? !!o.home : nw === "home" || nw === "both", room: o.room != null ? !!o.room : nw === "room" || nw === "both", look: ["tile", "card", "mini"].includes(o.look) ? o.look : "", name: o.name || "" };
   }
   _devCfgSet(key, patch) {
@@ -2171,6 +2189,17 @@ class QuintDashboard extends HTMLElement {
     if (dom === "binary_sensor") { const dc = a.device_class; const t = this._sec(id)[0]; return { v: SEC_BS.includes(dc) ? t : st === "on" ? "On" : "Off", on: st === "on" }; }
     return { v: st === "on" ? "On" : st === "off" ? "Off" : st, on: st === "on" };
   }
+  /* every Home Assistant device the person can add, with its category (made by itself from the kind of device) */
+  _addable() {
+    const S = this._h.states, EN = this._h.entities || {}, LB = { switch: ["switches", "Switches"], fan: ["fans", "Fans"], lock: ["locks", "Locks"] };
+    return Object.keys(S).map((id) => { const sv = this._svcOf(id), dom = id.split(".")[0], l = sv ? [sv, (SV[sv] || {}).n || sv] : LB[dom]; return l && !(this._c.hide || []).includes(id) && !(EN[id] && (EN[id].entity_category || EN[id].hidden || EN[id].disabled_by)) ? { id, k: l[0], n: l[1] } : null; }).filter(Boolean);
+  }
+  /* a manual panel starts empty: the administrator is pointed to where devices are added */
+  _addHint() {
+    if (!this._admin() || !this._manual() || (this._c.added || []).length || this._c.noAddHint) return "";
+    if (!this._addable().length) return "";
+    return `<div class="bc addh" data-go='{"p":"settings","tab":"devices"}' style="cursor:pointer;margin:12px 14px"><b>Add your devices</b><div class="lbl">Quint shows only the devices you add. Tap here to choose them. Categories like Lighting, Shades and Climate appear by themselves.</div></div>`;
+  }
   _devOpts() {
     const c = this._c, sh = c.devShow || {};
     return { look: ["tile", "card", "mini"].includes(c.devLook) ? c.devLook : "tile", room: sh.room !== false, sub: !!sh.sub, ctl: sh.ctl !== false, sort: ["name", "room", "type"].includes(c.devSort) ? c.devSort : "name" };
@@ -2194,7 +2223,16 @@ class QuintDashboard extends HTMLElement {
       return this._mxCell("s:devices", { id: "dv:" + d.key, n: r.v, v: nm, l: cap, on: r.on, cls: "dvn" + (r.v === "Offline" ? " off" : ""), go: `data-dsh="${E(d.key)}"`, i: S.i, c: S.c, x: tog || "", nohi: true });
     });
   }
+  /* categories are made by themselves: devices are grouped by kind (Lights, Switches, Climate...) and a heading shows only when there is more than one kind */
+  _devCat(d) { return d.kd ? this._kdGroup(d.kd.kind)[0] : this._devType(d)[1]; }
   _devGrid(list, phone, cols) {
+    if (!list.length) return "";
+    const G = {}; list.forEach((d) => { (G[this._devCat(d)] = G[this._devCat(d)] || []).push(d); });
+    const ks = Object.keys(G);
+    if (ks.length < 2 || cols) return this._devGrid1(list, phone, cols);
+    return ks.sort((a, b) => a.localeCompare(b)).map((k) => `<div class="dvc"><span>${this._esc(k)}</span></div>${this._devGrid1(G[k], phone, cols)}`).join("");
+  }
+  _devGrid1(list, phone, cols) {
     if (!list.length) return "";
     const o = this._devOpts(), big = (d) => (this._devCfg(d).look || o.look) === "card", A = list.filter((d) => !big(d)), B = list.filter(big);
     return (A.length ? `<div class="mxs g dbd" style="${this._mxStyle(cols || this._dbCols())}">${this._devCells(A, phone)}</div>` : "") + (B.length ? `<div class="mxs g dvg${phone ? " mxp" : ""}" style="${this._mxStyle(cols || this._mxCols(B.length))}">${this._devCells(B, phone)}</div>` : "");
@@ -2587,7 +2625,7 @@ class QuintDashboard extends HTMLElement {
     const dom = { switches: "switch", fans: "fan", locks: "lock" }[type], S = this._h.states, EN = this._h.entities || {};
     if (!dom) return this._ents(type);
     if (type === "locks" && !this._svOk("security")) return [];
-    return Object.keys(S).filter((id) => id.startsWith(dom + ".") && !(this._c.hide || []).includes(id) && !(EN[id] && EN[id].entity_category) && this._rmOk(this._roomOf(id)));
+    return Object.keys(S).filter((id) => id.startsWith(dom + ".") && !this._hid(id) && !(EN[id] && EN[id].entity_category) && this._rmOk(this._roomOf(id)));
   }
   _grpKd(type) { const k = { lights: "light", shades: "shutter", switches: "switch" }[type]; return k ? this._kdList().filter((d) => d.kind === k && this._rmOk(d.room || "")) : []; }
   /* what is on, off or moving among them: { n, on, off, moving, warn, na, pct, ids (usable), kd } */
@@ -3026,17 +3064,20 @@ class QuintDashboard extends HTMLElement {
     if (this._v.p === "settings" && p !== "settings" && this._dirty) { if (!confirm("Discard unsaved settings changes?")) return false; this._revert(); }
     if (p === "settings" && this._v.p !== "settings") { this._snap = JSON.stringify(this._c); this._dirty = false; }
     const nv = { p, ...x };
-    if (!pop && this._hOn && JSON.stringify(nv) !== JSON.stringify(this._v)) {
-      this._hd = (this._hd || 0) + 1; this._hv = (this._hv || []).slice(0, this._hd); this._hv[this._hd] = nv;
-      try { history.pushState({ qn: this._hd }, ""); } catch (e) {}
-    }
     this._more = false; this._v = nv; this._draw(true);
     return true;
   }
-  /* the phone's back button: one step back at a time, press twice on Home to leave */
+  /* the level above a page: a room's service page goes to the room, a room goes to the room list, everything else goes Home; Home has none */
+  _parentOf(V) {
+    if (!V || !V.p || V.p === "home") return null;
+    if (V.p === "room" && V.room && V.svc) return { p: "room", room: V.room };
+    if (V.p === "room" && V.room) return { p: "room" };
+    return { p: "home" };
+  }
+  /* the phone's back button always goes up one level (never sideways into pages seen before); press twice on Home to leave */
   _hInit() {
     if (this._hOn) return;
-    this._hOn = true; this._hv = [{ ...this._v }]; this._hd = 0;
+    this._hOn = true; this._hd = 0;
     try { history.pushState({ qn: 0 }, ""); } catch (e) {}
     this._pop = (e) => this._onPop(e);
     window.addEventListener("popstate", this._pop);
@@ -3059,8 +3100,8 @@ class QuintDashboard extends HTMLElement {
   /* for an app of your own: window.quintBack() takes one step back inside Quint and answers true; false means Quint is at its start, so the app may close */
   _backJs() {
     if (this._ov()) { this._ovClose(); return true; }
-    if (this._hOn && this._hd > 0) { const n = this._hd - 1, v = this._hv[n] || { p: "home" }, { p, ...x } = v; if (this._nav(p, x, true)) this._hd = n; return true; }
-    if (this._v && this._v.p && this._v.p !== "home") { this._nav("home", {}, true); return true; }
+    const par = this._parentOf(this._v);
+    if (par) { const { p, ...x } = par; this._nav(p, x, true); return true; }
     return false;
   }
   _leave() { this._hOff(); try { history.back(); } catch (e) {} }
@@ -3069,13 +3110,14 @@ class QuintDashboard extends HTMLElement {
     if (this._ovSkip) { this._ovSkip = false; return; }
     if (this._ov()) { this._ovPushed = false; this._ovClose(); if (n === null) { this._hd = 0; keep(); } return; }
     if (n === null) {
+      const par = this._parentOf(this._v);
+      if (par) { const { p, ...x } = par; this._nav(p, x, true); keep(); return; }
       if (this.getAttribute("data-dev") === "desktop" || this._exitArm) { this._exitArm = false; return this._leave(); }
       this._exitArm = true; this._toast("Press back again to exit");
       clearTimeout(this._exT); this._exT = setTimeout(() => { this._exitArm = false; }, 2000);
       this._hd = 0; keep(); return;
     }
-    const v = this._hv[n] || { p: "home" }, { p, ...x } = v;
-    if (this._nav(p, x, true)) this._hd = n; else keep();
+    /* a step we made ourselves (the window step, or a forward press): nothing to show */
   }
   _tileGo(s) { return s === "house" ? `data-go='{"p":"house"}'` : s === "cameras" || s === "security" || s === "intercom" || s === "automations" || s === "camwall" ? `data-go='${JSON.stringify({ p: s })}'` : `data-go='${JSON.stringify({ p: "rooms", svc: s })}'`; }
 
@@ -3136,7 +3178,6 @@ class QuintDashboard extends HTMLElement {
     }
     if (d.tpl) return this._tap(d.tpl);
     if (d.s) { const i = d.s.indexOf("|"); return this._sact(d.s.slice(0, i), d.s.slice(i + 1)); }
-    if (d.hb && this._hd > 0 && this._hOn) { try { history.back(); } catch (er) {} return; }
     if (d.go) { const { p, ...x } = JSON.parse(d.go); return this._nav(p, x); }
     if (d.cc) {
       const [k, r, i] = d.cc.split(":");
@@ -5310,7 +5351,7 @@ class QuintDashboard extends HTMLElement {
   }
   /* ---------- camera wall: one screen with 1 to 32 cameras ---------- */
   _wallCfg() { const w = this._c.wall || {}; return { n: Math.max(1, Math.min(32, Math.round(+w.n) || 4)), ids: Array.isArray(w.ids) ? w.ids : [], live: w.live !== false, max: [4, 8, 12, 16].includes(+w.max) ? +w.max : 0, names: w.names !== false }; }
-  _wallAll() { return Object.keys(this._h.states).filter((id) => this._svcOf(id) === "cameras" && !this._c.hide.includes(id) && this._rmOk(this._roomOf(id))).sort((a, b) => this._nm(a).localeCompare(this._nm(b))); }
+  _wallAll() { return Object.keys(this._h.states).filter((id) => this._svcOf(id) === "cameras" && !this._hid(id) && this._rmOk(this._roomOf(id))).sort((a, b) => this._nm(a).localeCompare(this._nm(b))); }
   _wallCams() {
     const w = this._wallCfg(), all = this._wallAll(), ch = w.ids.filter((i) => all.includes(i));
     return (ch.length ? ch : all).slice(0, w.n);
@@ -6159,19 +6200,27 @@ class QuintDashboard extends HTMLElement {
         c.rooms.map((r, i) => { const im = loc[r.id] || (this._rsrv || {})[r.id] || ""; return row(E(r.name), "", `${im ? `<img class="rpv" src="${im}">` : ""}<input type="file" accept="image/*" data-rimg="${E(r.id)}" style="max-width:190px;color:var(--mu);font-size:12px">${im ? `<button class="ib2" data-rimgb="${E(r.id)}" title="Remove photo">✕</button>` : ""}${adm ? tg(!!r.pic, `data-tog="rpic:${i}"`) : ""}`); }).join("") || '<div class="lbl" style="padding:6px 4px 12px">No rooms yet.</div>');
     } else if (tab === "devices") {
       const o = this._devOpts(), seg = (list, cur, a) => `<div class="seg sm" style="flex-wrap:wrap">${list.map(([k, n]) => `<button class="${cur === k ? "on" : ""}" data-s="${a}|${k}">${n}</button>`).join("")}</div>`;
-      const all = this._devOrder(this._devList()), q = (this._dflt || "").toLowerCase(), rooms = (c.rooms || []).filter((r) => r.on !== false), nw = ["room", "home", "both", "none"].includes(c.devNew) ? c.devNew : "room";
+      const all = this._devOrder(this._devList()), q = (this._dflt || "").toLowerCase(), rooms = (c.rooms || []).filter((r) => r.on !== false), nw = ["room", "home", "both", "none"].includes(c.devNew) ? c.devNew : "none";
       const nH = all.filter((d) => this._devCfg(d).home).length, nR = all.filter((d) => this._devCfg(d).room).length;
       const shown = all.filter((d) => !q || this._devName(d).toLowerCase().includes(q) || d.name.toLowerCase().includes(q) || d.ids.some((i) => i.includes(q))).slice(0, 500);
       const pv = (nH ? this._devHome() : all).slice(0, 4);
-      body = sec("How the cards look", "one look for every card; a single card can have its own look below",
+      const man = this._manual(), AD = this._addable(), got = new Set(c.added || []), GA = {};
+      AD.filter((x) => !q || x.id.toLowerCase().includes(q) || this._nm(x.id).toLowerCase().includes(q)).forEach((x) => { (GA[x.k] = GA[x.k] || { n: x.n, l: [] }).l.push(x); });
+      const rn = (id) => { const r = rooms.find((y) => y.id === this._roomOf(id)); return r ? " · " + r.name : ""; };
+      const addSec = sec("Your devices", man ? `${AD.filter((x) => got.has(x.id)).length} added · the categories (Lighting, Shades, Climate...) appear by themselves when they hold a device` : "every device of Home Assistant shows by itself",
+        row("Add devices myself", "On: nothing shows in Quint until you add it here. Off: every device of Home Assistant shows by itself", tg(man, 'data-s="manual|1"')) +
+        (man ? row("Search", "filter by name or entity id", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) +
+          (Object.keys(GA).length ? `<div class="btns" style="margin:2px 0 4px"><button data-s="addnone|1">Remove all</button></div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has no light, shade, thermostat, camera, lock, switch or fan to add.</div>') +
+          Object.keys(GA).sort((a, b) => GA[a].n.localeCompare(GA[b].n)).map((k) => { const g = GA[k], all = g.l.every((x) => got.has(x.id)); return `<div class="lbl" style="padding:12px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" data-s="addcat|${E(k)}" style="width:auto;padding:0 12px">${all ? "Remove all" : "Add all"}</button></div>` + g.l.slice(0, 150).map((x) => row(E(this._nm(x.id)), E(x.id + rn(x.id)), tg(got.has(x.id), `data-s="addev|${E(x.id)}"`))).join("") + (g.l.length > 150 ? `<div class="lbl" style="padding:4px 4px 8px">The first 150 are shown. Search to find the others.</div>` : ""); }).join("") : ""));
+      body = addSec + sec("How the cards look", "one look for every card; a single card can have its own look below",
           row("Card look", "Tile: a small tile with its own controls (a bar for lights, buttons for shades, a gauge for climate). Big card: a large card with the state in big letters. Mini: a one-line tile that shows only the state", seg([["tile", "Tile"], ["card", "Big card"], ["mini", "Mini"]], o.look, "devlook")) +
           row("Order", "how the cards are sorted", seg([["name", "Name"], ["room", "Room"], ["type", "Type"]], o.sort, "devsort"))) +
         sec("What the card shows", "switch off what you do not want to see",
           row("Room name", "the room the device is in", tg(o.room, 'data-s="devshow|room"')) +
           row("Maker and model", "for example Shelly 2PM Gen4", tg(o.sub, 'data-s="devshow|sub"')) +
           row("Controls", "the switch, the bar, the buttons or the gauge on the card. Off shows only the state", tg(o.ctl, 'data-s="devshow|ctl"'))) +
-        sec("New cards", "Home Assistant tells Quint about every device, and a card is made for it by itself",
-          row("Where a new card shows", "the first place of a card that you have not set yet. Lights, shades, climate and the like already have their own tiles in the room, so only the other devices get a card there", seg([["room", "In its room"], ["home", "Home page"], ["both", "Both"], ["none", "Nowhere"]], nw, "devnew"))) +
+        sec("Device cards", "a device card shows only where you put it (below). Lights, shades, climate and the like have their own tiles in the room, so only the other devices get a card there",
+          row("Where a card shows until you set it", "Nowhere keeps every card hidden until you choose its place", seg([["room", "In its room"], ["home", "Home page"], ["both", "Both"], ["none", "Nowhere"]], nw, "devnew"))) +
         sec("Preview", nH ? "the first cards of the home page" : "the first devices",
           pv.length ? `<div style="padding:4px 2px 8px">${this._devGrid(pv, false, 2)}</div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has not told Quint about any devices yet.</div>') +
         sec("Cards", `${all.length} device${all.length === 1 ? "" : "s"} · ${nH} on the home page · ${nR} in rooms`,
@@ -6471,7 +6520,7 @@ class QuintDashboard extends HTMLElement {
     this._svcs().forEach((s) => pages.push([s, (p === "rooms" && V.svc === s) || p === s, this._tileGo(s), SV[s].i, SV[s].n, SV[s].c]));
     this._pgs = pages;
     this._roomBg = "";
-    let body = p === "home" ? this._home() : p === "rooms" ? this._roomsPage() : p === "room" ? this._areaPage() : p === "cameras" ? this._list("cameras") : p === "security" ? this._secPage() : p === "intercom" ? this._icPage() : p === "automations" ? this._autoPage() : p === "camwall" ? this._wallPage() : p === "house" ? this._housePage() : p === "h3edit" ? this._h3editPage() : this._settings();
+    let body = p === "home" ? this._addHint() + this._home() : p === "rooms" ? this._roomsPage() : p === "room" ? this._areaPage() : p === "cameras" ? this._list("cameras") : p === "security" ? this._secPage() : p === "intercom" ? this._icPage() : p === "automations" ? this._autoPage() : p === "camwall" ? this._wallPage() : p === "house" ? this._housePage() : p === "h3edit" ? this._h3editPage() : this._settings();
     if (p !== "home" && p !== "room" && p !== "house" && p !== "h3edit") body = `<div class="page${p === "camwall" ? " wallpage" : ""}">${body}</div>`;
     if ((this._roomBg || "") !== (this._rbgOn || "")) {
       this._rbgOn = this._roomBg || "";
@@ -6485,7 +6534,7 @@ class QuintDashboard extends HTMLElement {
       if (this._more) more = `<div class="ov mo" data-more="bg"><div class="dlg"><div class="mgrab"></div><div class="mgr">${pages.map((x) => it(x[1] ? "act" : "", x[2], x[3], x[4], x[5])).join("")}${it(p === "settings" ? "act" : "", `data-go='{"p":"settings"}'`, GEAR_I, "Settings", "#cbd5e1")}${it("", `data-pers="open"`, PALETTE_I, "Background", "#f9a8d4")}</div><div class="btns" style="margin-top:14px"><button data-more="close">Close</button></div></div></div>`;
       const room = p === "room" && V.room ? this._rooms().find((r) => r.id === V.room) : null;
       const pt = p === "home" ? "" : p === "room" ? (room ? room.name : "Rooms") : p === "rooms" ? (isCs(V.svc) ? (V.svc === "more" ? "More" : V.svc.slice(3)) : (SV[V.svc] || {}).n || "") : p === "settings" ? "Settings" : (SV[p] || {}).n || "";
-      const back = p === "home" ? "" : p === "room" && V.room && V.svc ? { p: "room", room: V.room } : p === "room" && V.room ? { p: "room" } : { p: "home" };
+      const back = this._parentOf(V) || "";
       const hamb = !this._locked() && (this._narrow || localStorage.getItem("quint_full") === "1");
       const nU = this._nList().filter((x) => !x.read).length;
       pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
