@@ -37,27 +37,44 @@ def looks_like_quint(*texts: object) -> bool:
 
 
 def clean_perms(raw: object, keep: dict | None = None, protect: str = "") -> dict:
-    """Validate the per-user limits {user_id: {"svcOff": [...], "roomOff": [...]}}.
+    """Validate the per-user limits {user_id: {"svcOff": [...], "roomOff": [...], "devOff": [...]}}.
 
     Unknown shapes are dropped. Entries with nothing switched off are removed.
-    The entry of `protect` (a user id) is always taken from `keep`, so nobody can
-    change their own limits.
+    The entry of `protect` (a user id, the Quint admin) is always taken from `keep`, so nobody
+    can change their own limits, and every other user gets at least the limits of that person:
+    nobody can be given more than the Quint admin has.
     """
+    floor = keep.get(protect) if protect and isinstance(keep, dict) and isinstance(keep.get(protect), dict) else {}
     out: dict = {}
     if isinstance(raw, dict):
         for uid, p in raw.items():
             if not isinstance(uid, str) or not uid or len(uid) > 64 or not isinstance(p, dict):
                 continue
             entry = {}
-            for k in ("svcOff", "roomOff"):
+            for k in PERM_KEYS:
                 v = p.get(k, [])
-                entry[k] = sorted({str(x)[:80] for x in v if isinstance(x, str) and x}) if isinstance(v, list) else []
-            if entry["svcOff"] or entry["roomOff"]:
+                items = {str(x)[:120] for x in v if isinstance(x, str) and x} if isinstance(v, list) else set()
+                if protect and isinstance(floor.get(k), list):
+                    items |= {str(x)[:120] for x in floor[k] if isinstance(x, str) and x}
+                entry[k] = sorted(items)[:3000]
+            if any(entry[k] for k in PERM_KEYS):
                 out[uid] = entry
     if protect:
         out.pop(protect, None)
         if isinstance(keep, dict) and protect in keep:
             out[protect] = keep[protect]
+    return out
+
+
+PERM_KEYS = ("svcOff", "roomOff", "devOff")
+
+
+def inherit_perms(keep: dict | None, manager: str, new_id: str) -> dict:
+    """The limits of a user the Quint admin has just made: the same as the Quint admin has."""
+    own = keep.get(manager) if isinstance(keep, dict) and isinstance(keep.get(manager), dict) else None
+    out = dict(keep) if isinstance(keep, dict) else {}
+    if own:
+        out[new_id] = {k: list(own.get(k) or []) for k in PERM_KEYS}
     return out
 
 

@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.108.1";
+const VER = "1.109.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2100,20 +2100,24 @@ class QuintDashboard extends HTMLElement {
     this._usersBusy = true;
     this._h.callApi("GET", "quint/users").then((l) => { this._ua = (l || []).filter((x) => x.is_active !== false); }).catch(() => { this._ua = []; }).finally(() => { this._usersBusy = false; this._draw(true); });
   }
+  /* the devices that can be switched off for a user: every device the person editing the limits can see themselves, grouped by kind */
+  _limDevs() { return this._addable().filter((x) => this._added(x.id) && this._devOk(x.id)); }
   _normUsers() { return (this._ua || []).filter((x) => !x.is_admin); }
   _err(e, d) { return (e && e.body && e.body.message) || (e && e.message) || d; }
   _permPush() {
     try { localStorage.setItem(KEY, JSON.stringify(this._c)); } catch (e) {}
-    this._h.callApi("POST", "quint/users", { action: "perms", perms: this._c.perms || {} }).catch((e) => this._toast("Could not save the limits: " + this._err(e, "error")));
+    this._h.callApi("POST", "quint/users", { action: "perms", perms: this._c.perms || {} }).then((d) => { if (d && d.perms) { this._c.perms = d.perms; try { localStorage.setItem(KEY, JSON.stringify(this._c)); } catch (e) {} this._draw(true); } }).catch((e) => this._toast("Could not save the limits: " + this._err(e, "error")));
   }
   _uact(a, v) {
     const c = this._c;
     if (a === "usel") { this._pu = this._pu === v ? "" : v; return this._draw(true); }
-    if (a === "usvc" || a === "urm") {
+    if (a === "usvc" || a === "urm" || a === "udev" || a === "udevcat") {
       const i = v.indexOf("|"), uid = v.slice(0, i); if (this._mgr() && uid === this._h.user.id) return;
-      const P = (c.perms = c.perms || {}), p = (P[uid] = P[uid] || { svcOff: [], roomOff: [] }), k = a === "usvc" ? "svcOff" : "roomOff", l = new Set(p[k] || []), key = v.slice(i + 1);
-      l.has(key) ? l.delete(key) : l.add(key); p[k] = [...l];
-      if (!(p.svcOff || []).length && !(p.roomOff || []).length) delete P[uid];
+      const P = (c.perms = c.perms || {}), p = (P[uid] = P[uid] || { svcOff: [], roomOff: [], devOff: [] }), k = a === "usvc" ? "svcOff" : a === "urm" ? "roomOff" : "devOff", l = new Set(p[k] || []), key = v.slice(i + 1);
+      if (a === "udevcat") { const ids = this._limDevs().filter((x) => x.k === key).map((x) => x.id), all = ids.every((d) => !l.has(d)); ids.forEach((d) => all ? l.add(d) : l.delete(d)); }
+      else l.has(key) ? l.delete(key) : l.add(key);
+      p[k] = [...l];
+      if (!(p.svcOff || []).length && !(p.roomOff || []).length && !(p.devOff || []).length) delete P[uid];
       this._permPush(); return this._draw(true);
     }
     if (a === "ureset") { if (c.perms) delete c.perms[v]; this._permPush(); return this._draw(true); }
@@ -2139,6 +2143,7 @@ class QuintDashboard extends HTMLElement {
     try {
       const d = await this._h.callApi("POST", "quint/users", { action: "create", name, username: un, password: pw });
       this._pu = d && d.id; this._toast(`${name} was added`);
+      const own = this._perm(); if (this._mgr() && d && d.id && own) { (this._c.perms = this._c.perms || {})[d.id] = { svcOff: [...(own.svcOff || [])], roomOff: [...(own.roomOff || [])], devOff: [...(own.devOff || [])] }; }
       ["name", "user", "pass"].forEach((k) => { const el = this.shadowRoot.querySelector(`[data-nu="${k}"]`); if (el) el.value = ""; });
     } catch (e) { this._toast(this._err(e, "Could not add the user")); }
     this._ubusy = false; this._loadUsers(true); this._draw(true);
@@ -2185,7 +2190,7 @@ class QuintDashboard extends HTMLElement {
   /* devices are added by the person: nothing of Home Assistant shows up by itself (switch "Add devices myself" in Settings, Devices) */
   _manual() { return this._c.manual !== false; }
   _added(id) { return !this._manual() || (this._c.added || []).includes(id); }
-  _hid(id) { return (this._c.hide || []).includes(id) || !this._added(id); }
+  _hid(id) { return (this._c.hide || []).includes(id) || !this._added(id) || !this._devOk(id); }
   _ents(svc, room) {
     if (!this._svOk(svc)) return [];
     const hu = this._c.hideUnavail && !this._admin(), S = this._h.states;
@@ -2284,7 +2289,7 @@ class QuintDashboard extends HTMLElement {
     return out;
   }
   /* a device card needs the device to be added (a card that was placed before the panel became manual stays hidden until then) */
-  _devAdded(d) { return !this._manual() || [d.main, ...d.ids].some((i) => (this._c.added || []).includes(i)); }
+  _devAdded(d) { return this._devOk(d.main) && d.ids.every((i) => this._devOk(i)) && (!this._manual() || [d.main, ...d.ids].some((i) => (this._c.added || []).includes(i))); }
   /* a manual panel starts empty: the administrator is pointed to where devices are added */
   _addHint() {
     if (!this._admin() || !this._manual() || (this._c.added || []).length || this._c.noAddHint) return "";
@@ -3147,7 +3152,9 @@ class QuintDashboard extends HTMLElement {
   _perm() { const u = this._h && this._h.user; if (!u || u.is_admin || !this._c) return null; return (this._c.perms || {})[u.id] || null; }
   _svOk(s) { const p = this._perm(); return !p || !s || !(p.svcOff || []).includes(s); }
   _rmOk(r) { const p = this._perm(); return !p || !r || !(p.roomOff || []).includes(r); }
-  _entOk(id) { return this._svOk(this._svcOf(id)) && this._rmOk(this._roomOf(id)); }
+  /* a single device a person may not use (the limits of a user can switch devices off one by one) */
+  _devOk(id) { const p = this._perm(); return !p || !id || !(p.devOff || []).includes(id); }
+  _entOk(id) { return this._svOk(this._svcOf(id)) && this._rmOk(this._roomOf(id)) && this._devOk(id); }
   _sceneOk(x) { return !this._perm() || (this._rmOk(x.room) && (x.items || []).every((i) => this._entOk(i.e))); }
   _nav(p, x = {}, pop) {
     if (x && x.kt) { const { kt, ...rest } = x; this._pick = { ...(this._pick || {}), ktsel: kt }; this._dsh = null; x = rest; }
@@ -6552,25 +6559,29 @@ class QuintDashboard extends HTMLElement {
       this._loadUsers();
       const isA = this._admin(), U = (this._ua || []).filter((x) => isA || !x.is_admin), P = c.perms || {}, me = this._h.user && this._h.user.id, busy = !!this._ubusy, mg = c.manager || "";
       const um = (a, v) => `data-um="${a}|${v}"`;
-      const sum = (id) => { const p = P[id]; if (!p) return "everything"; const a = (p.svcOff || []).length, b = (p.roomOff || []).length; return [a ? `${a} service${a === 1 ? "" : "s"} off` : "", b ? `${b} room${b === 1 ? "" : "s"} off` : ""].filter(Boolean).join(" · "); };
+      const sum = (id) => { const p = P[id]; if (!p) return "everything"; const a = (p.svcOff || []).length, b = (p.roomOff || []).length, d = (p.devOff || []).length; return [a ? `${a} service${a === 1 ? "" : "s"} off` : "", b ? `${b} room${b === 1 ? "" : "s"} off` : "", d ? `${d} device${d === 1 ? "" : "s"} off` : ""].filter(Boolean).join(" · ") || "everything"; };
       const one = (x) => {
         const adm2 = !!x.is_admin, self = x.id === me, open = this._pu === x.id && !adm2 && !self;
         let h = row(E(x.name) + (adm2 ? " · Admin" : x.id === mg ? " · Quint admin" : ""), adm2 ? "full access" : self ? "you · you add users and set their limits" : `can use: ${sum(x.id)}`,
           adm2 || self ? "" : `<button class="sbtn" ${um("usel", E(x.id))}>${open ? "Close" : "Limits"}</button>${x.id === mg ? "" : `<button class="ib2" ${um("udel", E(x.id))} title="Remove user">✕</button>`}`);
         if (open) {
-          const p = P[x.id] || {}, so = p.svcOff || [], ro = p.roomOff || [], rs = (c.rooms || []).filter((r) => r.on !== false), ks = [...this._svcsList(), "rooms"].filter((k, i, a) => a.indexOf(k) === i);
+          const p = P[x.id] || {}, so = p.svcOff || [], ro = p.roomOff || [], dof = new Set(p.devOff || []), rs = (c.rooms || []).filter((r) => r.on !== false && this._rmOk(r.id)), ks = [...this._svcsList(), "rooms"].filter((k, i, a) => a.indexOf(k) === i && (k === "rooms" || this._svOk(k))), dq = (this._dflt || "").toLowerCase(), GD = {};
+          this._limDevs().filter((d) => !dq || d.id.toLowerCase().includes(dq) || (d.name || this._nm(d.id)).toLowerCase().includes(dq)).forEach((d) => { (GD[d.k] = GD[d.k] || { n: d.n, l: [] }).l.push(d); });
           h += `<div class="ulim">` +
             `<div class="lbl" style="padding:8px 4px 2px">Services ${E(x.name)} can use · switched off = hidden</div>` +
             ks.map((k) => row(E(k === "rooms" ? "Rooms page" : SV[k] ? SV[k].n : k), "", tg(!so.includes(k), um("usvc", E(x.id) + "|" + E(k))))).join("") +
             `<div class="lbl" style="padding:10px 4px 2px">Rooms ${E(x.name)} can see · switched off = hidden, with their devices</div>` +
             (rs.map((r) => row(E(r.name), "", tg(!ro.includes(r.id), um("urm", E(x.id) + "|" + E(r.id))))).join("") || '<div class="lbl" style="padding:6px 4px">No rooms yet.</div>') +
+            `<div class="lbl" style="padding:12px 4px 2px">Devices ${E(x.name)} can use · switched off = hidden</div>` +
+            row("Search", "filter by name", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) +
+            (Object.keys(GD).sort((a, b) => GD[a].n.localeCompare(GD[b].n)).map((k) => { const g = GD[k], all = g.l.every((d) => !dof.has(d.id)); return `<div class="lbl" style="padding:10px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" ${um("udevcat", E(x.id) + "|" + E(k))} style="width:auto;padding:0 12px">${all ? "All off" : "All on"}</button></div>` + g.l.slice(0, 120).map((d) => row(E(d.name || this._nm(d.id)), E(d.id), tg(!dof.has(d.id), um("udev", E(x.id) + "|" + E(d.id))))).join("") + (g.l.length > 120 ? '<div class="lbl" style="padding:4px 4px 8px">The first 120 are shown. Search to find the others.</div>' : ""); }).join("") || '<div class="lbl" style="padding:6px 4px">No devices to choose from yet.</div>') +
             (P[x.id] ? `<div class="btns"><button ${um("ureset", E(x.id))}>Give full access again</button></div>` : "") + `</div>`;
         }
         return h;
       };
-      body = (isA ? sec("Quint admin", "one person you trust: a normal user who can also add users and limit their services and rooms",
+      body = (isA ? sec("Quint admin", "one person you trust: a normal user who can also add users and choose their services, rooms and devices",
         (this._normUsers().map((x) => row(E(x.name), x.id === mg ? "Quint admin" : "", tg(x.id === mg, um("mgr", E(x.id))))).join("") || `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "Add a user below first."}</div>`) +
-        '<div class="lbl" style="padding:8px 4px 4px">Only one person can be the Quint admin. Switch the person off again to have none. They can use everything the other users can, plus this Users tab. They cannot become a Home Assistant admin.</div>') : "") +
+        '<div class="lbl" style="padding:8px 4px 4px">Only one person can be the Quint admin. Switch the person off again to have none. They can use everything you allow them, plus this Users tab. Users they add start with the same access they have, and they can never give a user more than they have themselves. They cannot become a Home Assistant admin.</div>') : "") +
       sec("People", isA ? "admins can use everything; for the others choose what they may use" : "choose what each person may use. Changes are saved right away",
         (U.length ? U.map(one).join("") : `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "No users found."}</div>`)) +
       sec("Add a user", "creates a normal Home Assistant account (not an admin)",
@@ -6578,7 +6589,7 @@ class QuintDashboard extends HTMLElement {
         row("Login name", "letters and numbers", '<input type="text" data-nu="user" placeholder="anna" autocomplete="off" autocapitalize="none">') +
         row("Password", "at least 8 characters", '<input type="password" data-nu="pass" autocomplete="new-password">') +
         `<div class="btns"><button class="pri" ${um("unew", "")} ${busy ? "disabled" : ""}>${busy ? "Adding…" : "＋ Add user"}</button></div>`) +
-      sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">New users start with everything. Limits hide services, rooms and their devices inside Quint. It is not a security wall: a user could still open Home Assistant itself, so also switch on <b>Lock to Quint</b> in the Access tab (admin). Limits apply to normal users only.</div>');
+      sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">New users start with the same access as the person who adds them. Limits hide services, rooms and single devices inside Quint. It is not a security wall: a user could still open Home Assistant itself, so also switch on <b>Lock to Quint</b> in the Access tab (admin). Limits apply to normal users only.</div>');
     } else if (tab === "autos") {
       const all = Object.keys(this._h.states).filter((i) => /^(automation|script)\./.test(i)).sort((a, b) => this._nm(a).localeCompare(this._nm(b))).slice(0, 300), sel = new Set(c.autos || []);
       body = sec("Automations", `choose the automations and scripts that appear on the home page and in the Automations tab (${sel.size} chosen). Users can switch an automation on or off and run it with ▶`,

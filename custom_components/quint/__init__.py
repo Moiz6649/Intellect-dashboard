@@ -14,7 +14,7 @@ from .neon import async_setup_neon, async_unload_neon
 from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
 from .knx import FUNCS as KNX_FUNCS, KD_KINDS, QuintKnx, clean_kd, clean_kt, is_ga
-from .util import clean_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
+from .util import clean_perms, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
 
 
 class QuintConfigView(HomeAssistantView):
@@ -140,6 +140,9 @@ class QuintUsersView(HomeAssistantView):
             except Exception as err:  # noqa: BLE001 - undo the half-made user, tell the person
                 await auth.async_remove_user(new_user)
                 return self.json_message(f"Could not add the user ({err})", 400)
+            if is_mgr:
+                cfg["perms"] = inherit_perms(cfg.get("perms"), user.id, new_user.id)
+                await self._store.async_save(cfg)
             return self.json({"ok": True, "id": new_user.id})
 
         if action == "delete":
