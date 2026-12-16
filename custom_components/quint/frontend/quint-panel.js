@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.108.0";
+const VER = "1.108.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1713,7 +1713,7 @@ class QuintDashboard extends HTMLElement {
   _look() { return !(this._c && this._c.noLook && !this._admin() && !this._mgr()); }
   _bgu() { if (!this._look()) return null; try { return JSON.parse(localStorage.getItem("quint_bgu") || "null"); } catch (e) { return null; } }
   _applyBg() {
-    if (this._rbgOn) { this.style.setProperty("--qbg-img", `url("${this._rbgOn}")`); this.style.setProperty("--qbg-dim", "0.5"); this.style.setProperty("--qbg-blur", "0px"); return; }
+    if (this._rbgOn) { this.style.setProperty("--qbg-img", `url("${this._rbgOn}")`); const dr = this._rbgOn.startsWith("data:image/svg"); this.style.setProperty("--qbg-dim", dr ? "0.62" : "0.5"); this.style.setProperty("--qbg-blur", dr ? "5px" : "0px"); return; }
     const u = this._bgu(), b = { preset: "midnight", mode: "preset", dim: 0, blur: 0, ...(u || this._c.bg || {}) }, data = u ? u.data : this._bgData;
     const img = b.mode === "image" && data ? `url("${data}")` : BG[b.preset] || BG.midnight;
     this.style.setProperty("--qbg-img", img);
@@ -5381,7 +5381,7 @@ class QuintDashboard extends HTMLElement {
     const pos = sh.map((i) => H[i].attributes.current_position).filter((p) => p != null), avg = pos.length ? Math.round(pos.reduce((a, b) => a + b, 0) / pos.length) : null;
     const sub = [lights.length ? `${onL.length} of ${lights.length} lights on` : "", cl.length && H[cl[0]].attributes.current_temperature != null ? this._fmt(H[cl[0]].attributes.current_temperature) + "°" : "", avg != null ? `${SV.shades.n.toLowerCase()} ${avg}% open` : ""].filter(Boolean).join(" · ");
     const scenes = Object.keys(H).filter((i) => i.startsWith("scene.") && !this._c.hide.includes(i) && this._roomOf(i) === rid);
-    this._roomBg = this._rimgOf(room);
+    this._roomBg = this._rimgOf(room, true);
     const mySc = this._c.noScenes ? [] : this._myScenes().filter((x) => x.room === rid && this._sceneOk(x));
     const chips = scenes.length || mySc.length ? `<div class="chips">${mySc.map((x) => `<button class="scb ${this._sceneOn(x) ? "on" : ""}" data-id="sc:${x.sc}:${x.id}" data-sc="run|${x.sc}:${x.id}"><i></i><span>${E(x.name)}</span></button>`).join("")}${scenes.map((i) => `<button class="scb" data-id="sc:${i}" data-act="scene.turn_on" data-e="${i}"><i></i><span>${E(this._nm(i))}</span></button>`).join("")}</div>` : "";
     const sec = [];
@@ -6304,7 +6304,7 @@ class QuintDashboard extends HTMLElement {
         sec("Rooms", "which ones, their floor and in which order", c.rooms.map((r, i) => row(E(r.id), "", `<input type="text" data-rname="${i}" value="${E(r.name)}">${FL.length ? `<select data-rfl="${i}"><option value="">(no floor)</option>${FL.map((f) => `<option value="${E(f.id)}" ${r.floor === f.id ? "selected" : ""}>${E(f.name)}</option>`).join("")}</select>` : ""}${tg(r.on !== false, `data-tog="room:${i}"`)}${up("rup", i, i === 0)}${up("rdn", i, i === c.rooms.length - 1)}<button class="ib2" data-tog="del:${i}">✕</button>`)).join("") +
         `<div class="btns"><button data-tog="add:0">＋ Add room</button><button data-tog="import:0">Re-import from HA areas</button></div>`);
     } else if (tab === "rphoto") {
-      const loc = this._rimgs();
+      const loc = this._rimgs(), seg = (list, cur, a) => `<div class="seg sm" style="flex-wrap:wrap">${list.map(([k, n]) => `<button class="${cur === k ? "on" : ""}" data-s="${a}|${k}">${n}</button>`).join("")}</div>`;
       body = sec("Room photos", adm ? "shared by every user; the switch turns the photo on in that room's page" : "shown at the top of the room's page, saved on this device only",
         (adm ? row("Pictures until you add a photo", "Photos are free Pexels pictures that are loaded online (a drawn picture shows while they load or when there is no connection)", seg([["photo", "Photos"], ["art", "Drawn"], ["none", "None"]], ["photo", "art", "none"].includes(c.rpic) ? c.rpic : "photo", "rpic")) : "") +
         c.rooms.map((r, i) => { const im = loc[r.id] || (this._rsrv || {})[r.id] || ""; return row(E(r.name), "", `<img class="rpv" src="${im || this._rpic(artKind(r.name)) || roomArt(r.name)}"><input type="file" accept="image/*" data-rimg="${E(r.id)}" style="max-width:190px;color:var(--mu);font-size:12px">${im ? `<button class="ib2" data-rimgb="${E(r.id)}" title="Remove photo">✕</button>` : ""}${adm ? tg(!!r.pic, `data-tog="rpic:${i}"`) : ""}`); }).join("") || '<div class="lbl" style="padding:6px 4px 12px">No rooms yet.</div>');
