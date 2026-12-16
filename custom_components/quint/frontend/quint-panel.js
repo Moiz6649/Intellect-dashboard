@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.107.2";
+const VER = "1.107.3";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2171,7 +2171,8 @@ class QuintDashboard extends HTMLElement {
   _devName(d) { return this._devCfg(d).name || d.name; }
   _devHome() { return this._devOrder(this._devList().filter((d) => this._devCfg(d).home && this._devAdded(d))); }
   /* the cards of a room: devices whose own kind (lights, shades, climate...) the room page already shows as tiles are left out */
-  _devRoomCards(rid) { const L = this._svcs(); return this._devOrder(this._devList().filter((d) => d.room === rid && this._devCfg(d).room && this._devAdded(d) && !(this._svcOf(d.main) && L.includes(this._svcOf(d.main))))); }
+  /* a room page has no "Devices" section: only the KNX devices that were added and placed in the room show there, inside their own group */
+  _devRoomCards(rid) { const L = this._svcs(); return this._devOrder(this._devList().filter((d) => d.kd && d.room === rid && this._devCfg(d).room && this._devAdded(d) && !(this._svcOf(d.main) && L.includes(this._svcOf(d.main))))); }
   /* the devices of the home page: the KNX devices that already sit in the lights / shades tile are not repeated */
   _devHomeList(phone) { return this._devHome().filter((d) => !(d.kd && !phone && this._kdHomeMerge() && this._kdSvcOk(this._kdHomeKey(d.kd.kind)))); }
   /* the phone keeps a heading for them; on the computer they are tiles of the grid itself (see _mxBuild) */
