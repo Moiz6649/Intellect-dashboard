@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.112.1";
+const VER = "1.112.2";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2445,8 +2445,8 @@ class QuintDashboard extends HTMLElement {
     const val = sl.t === "bool" ? (+v ? 1 : 0) : +v, src = sl.r || sl.w;
     this._kxW = Date.now();
     if (src === sl.w) { this._kx = { ...(this._kx || {}), [sl.w]: val }; this._last = null; this._draw(true); }
-    if (fn === "onoff" && val === 0) {   /* off means every fan speed off: the server switches them off, the screen shows it at once */
-      const z = {}; ["fan_on", "fan_auto", "fan_1", "fan_2", "fan_3"].forEach((f) => { const o = (t.s || {})[f]; if (o && o.w && !o.r && this._ktGA(o.w)) z[o.w] = 0; });
+    if (fn === "onoff" && val === 0) {   /* off means every fan speed off and the valves closed: the server does it, the screen shows it at once */
+      const z = {}; ["fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2"].forEach((f) => { const o = (t.s || {})[f]; if (o && o.w && !o.r && this._ktGA(o.w)) z[o.w] = 0; });
       if (Object.keys(z).length) { this._kx = { ...(this._kx || {}), ...z }; this._last = null; this._draw(true); }
     }
     try { await this._h.callApi("POST", "quint/knx", { thermostat: id, function: fn, value: val }); } catch (e) { this._toast("KNX: " + this._err(e, "could not send")); this._kxPoll(true); }

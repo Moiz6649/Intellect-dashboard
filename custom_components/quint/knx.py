@@ -78,7 +78,7 @@ def valve_decision(temp, target, band, heating=True, on=True, window_open=False)
 
 
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
-FAN_ALL = ("fan_on", "fan_auto", "fan_1", "fan_2", "fan_3")   # every fan address that is switched off with the thermostat
+FAN_ALL = ("fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2")   # every fan address and valve that is switched off with the thermostat
 FAN_BITS = ("fan_auto", "fan_1", "fan_2", "fan_3")      # fan speeds by 1-bit addresses: only one of them can be on
 SP_DEFAULT = 21.0   # the built-in setpoint of a thermostat until somebody sets it
 VALVES = ("vcmd", "vcmd2")                              # the valve commands (an FCU can have two)
@@ -477,7 +477,7 @@ class QuintKnx:
         return v
 
     async def async_fan_off(self, t: dict) -> None:
-        """The thermostat was switched off: every fan speed (and the fan on/off address) is switched off too."""
+        """The thermostat was switched off: every fan speed (and the fan on/off address) is switched off and the valves are closed."""
         sl = t.get("s") or {}
         for f in FAN_ALL:
             o = sl.get(f) or {}
@@ -485,8 +485,10 @@ class QuintKnx:
                 continue
             try:
                 await self.async_send(o["w"], "bool", 0)
+                if f in VALVES:
+                    self._vstate[(t.get("id"), f)] = False
             except Exception as err:  # noqa: BLE001
-                _LOG.warning("Quint: fan %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
+                _LOG.warning("Quint: %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
 
     async def async_fan_exclusive(self, t: dict, fn: str) -> None:
         """A fan speed was switched on: the other speeds of that fan are switched off (only one speed runs at a time)."""
