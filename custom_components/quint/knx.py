@@ -78,6 +78,7 @@ def valve_decision(temp, target, band, heating=True, on=True, window_open=False)
 
 
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
+FAN_ALL = ("fan_on", "fan_auto", "fan_1", "fan_2", "fan_3")   # every fan address that is switched off with the thermostat
 FAN_BITS = ("fan_auto", "fan_1", "fan_2", "fan_3")      # fan speeds by 1-bit addresses: only one of them can be on
 SP_DEFAULT = 21.0   # the built-in setpoint of a thermostat until somebody sets it
 VALVES = ("vcmd", "vcmd2")                              # the valve commands (an FCU can have two)
@@ -295,6 +296,7 @@ class QuintKnx:
         self._ctl_ents: set = set()  # Home Assistant entities those thermostats read
         self._vstate: dict = {}     # (thermostat id, valve function) -> last valve command sent (True open / False closed)
         self._sp: dict = {}         # thermostat id -> built-in setpoint (only for thermostats that use it)
+        self._pwr: dict = {}        # address / entity of the on-off function -> thermostat that has fans to switch off with it
         self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
         self._unsub_state = None
 
@@ -330,6 +332,13 @@ class QuintKnx:
         self._ctl_ents = {src for t in self._ctl.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
         self._vstate = {k: v for k, v in self._vstate.items() if k[0] in self._ctl}
         self._sp = {t["id"]: sp_of(t) for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("spOwn")}
+        self._pwr = {}
+        for t in cfg.get("kt") or []:
+            sl = (t or {}).get("s") or {}
+            src = _src(sl.get("onoff"))
+            if src and any(is_ga((sl.get(f) or {}).get("w")) for f in FAN_ALL):
+                self._pwr[src] = t
+        self._ctl_ents |= {k for k in self._pwr if not is_ga(k)}
         self._fan = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -381,13 +390,19 @@ class QuintKnx:
         if v is not None:
             self.cache[ga] = v
             self._ctl_changed(ga)
+            if v == 0 and ga in self._pwr:
+                self._hass.async_create_task(self.async_fan_off(self._pwr[ga]))
             if v == 1 and ga in self._fan:
                 self._hass.async_create_task(self.async_fan_exclusive(*self._fan[ga]))
 
     @callback
     def _on_state(self, event) -> None:
-        if self._ctl_ents and (event.data or {}).get("entity_id") in self._ctl_ents:
-            self._ctl_changed((event.data or {}).get("entity_id"))
+        eid = (event.data or {}).get("entity_id")
+        if self._ctl_ents and eid in self._ctl_ents:
+            self._ctl_changed(eid)
+            ns = (event.data or {}).get("new_state")
+            if eid in self._pwr and ns is not None and str(ns.state).lower() in ("off", "false", "closed", "unlocked"):
+                self._hass.async_create_task(self.async_fan_off(self._pwr[eid]))
 
     def _ctl_changed(self, src) -> None:
         """A value that a valve control reads has changed: look at those thermostats again."""
@@ -460,6 +475,18 @@ class QuintKnx:
         if tid in self._ctl:
             self._hass.async_create_task(self.async_valve(self._ctl[tid]))
         return v
+
+    async def async_fan_off(self, t: dict) -> None:
+        """The thermostat was switched off: every fan speed (and the fan on/off address) is switched off too."""
+        sl = t.get("s") or {}
+        for f in FAN_ALL:
+            o = sl.get(f) or {}
+            if not is_ga(o.get("w")) or self.cache.get(_src(o)) == 0:
+                continue
+            try:
+                await self.async_send(o["w"], "bool", 0)
+            except Exception as err:  # noqa: BLE001
+                _LOG.warning("Quint: fan %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
 
     async def async_fan_exclusive(self, t: dict, fn: str) -> None:
         """A fan speed was switched on: the other speeds of that fan are switched off (only one speed runs at a time)."""

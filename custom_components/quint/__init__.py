@@ -339,7 +339,10 @@ class QuintKnxView(HomeAssistantView):
         if not sl or fn not in KNX_FUNCS or not KNX_FUNCS[fn][1] or not is_ga(sl.get("w")):
             return self.json_message("No group address to write for this function", 400)
         try:
-            return self.json(await self._knx.async_send(sl["w"], sl.get("t", KNX_FUNCS[fn][0]), body.get("value")))
+            res = await self._knx.async_send(sl["w"], sl.get("t", KNX_FUNCS[fn][0]), body.get("value"))
+            if fn == "onoff" and str(body.get("value")).strip().lower() in ("0", "false", "off"):
+                await self._knx.async_fan_off(t)   # off means every fan speed off
+            return self.json(res)
         except HomeAssistantError as err:
             return self.json_message(str(err), 400)
 
