@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.111.0";
+const VER = "1.111.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2420,11 +2420,11 @@ class QuintDashboard extends HTMLElement {
   /* the fan by 1-bit addresses: the chosen speed gets 1, the speeds that were on get 0, the fan on/off address follows */
   async _ktFanBit(t, key) {
     const SP = ["fan_auto", "fan_1", "fan_2", "fan_3"].filter((f) => ((t.s || {})[f] || {}).w), put = (fn, v) => this._ktPut(t, fn, v), on = (fn) => this._ktVal(t, fn) === 1;
-    if (key === "off") { for (const f of SP) if (on(f) || this._ktVal(t, f) == null) await put(f, 0); if ((t.s || {}).fan_on && t.s.fan_on.w) await put("fan_on", 0); return; }
+    if (key === "off") { for (const f of SP) await put(f, 0); if ((t.s || {}).fan_on && t.s.fan_on.w) await put("fan_on", 0); return; }
     if (key === "on") return put("fan_on", 1);
     if ((t.s || {}).fan_on && t.s.fan_on.w && this._ktVal(t, "fan_on") !== 1) await put("fan_on", 1);
     await put(key, 1);
-    for (const f of SP) if (f !== key && on(f)) await put(f, 0);
+    for (const f of SP) if (f !== key) await put(f, 0);   /* every other speed is switched off, whatever the screen thinks it is */
   }
   /* one write of a 1-bit function: a group address through KNX, or the switch entity chosen for it */
   async _ktPut(t, fn, v) {

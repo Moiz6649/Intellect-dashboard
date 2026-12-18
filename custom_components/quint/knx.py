@@ -78,6 +78,7 @@ def valve_decision(temp, target, band, heating=True, on=True, window_open=False)
 
 
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
+FAN_BITS = ("fan_auto", "fan_1", "fan_2", "fan_3")      # fan speeds by 1-bit addresses: only one of them can be on
 VALVES = ("vcmd", "vcmd2")                              # the valve commands (an FCU can have two)
 
 
@@ -264,7 +265,8 @@ class QuintKnx:
         self._send_tasks: set = set()
         self._ctl: dict = {}        # thermostat id -> thermostat with valve control switched on
         self._ctl_ents: set = set()  # Home Assistant entities those thermostats read
-        self._vstate: dict = {}     # thermostat id -> last valve command sent (True open / False closed)
+        self._vstate: dict = {}     # (thermostat id, valve function) -> last valve command sent (True open / False closed)
+        self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
         self._unsub_state = None
 
     async def async_start(self) -> None:
@@ -298,6 +300,15 @@ class QuintKnx:
         self._ctl = {t["id"]: t for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("vctl") and any(((t.get("s") or {}).get(f) or {}).get("w") for f in VALVES)}
         self._ctl_ents = {src for t in self._ctl.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
         self._vstate = {k: v for k, v in self._vstate.items() if k[0] in self._ctl}
+        self._fan = {}
+        for t in cfg.get("kt") or []:
+            sl = (t or {}).get("s") or {}
+            if len([f for f in FAN_BITS if is_ga((sl.get(f) or {}).get("w"))]) < 2:
+                continue
+            for f in FAN_BITS:
+                src = _src(sl.get(f))
+                if is_ga(src):
+                    self._fan[src] = (t, f)
         self.cache = {k: v for k, v in self.cache.items() if k in self._watch}
         for t in list(self._ctl.values()):
             self._hass.async_create_task(self.async_valve(t))
@@ -340,6 +351,8 @@ class QuintKnx:
         if v is not None:
             self.cache[ga] = v
             self._ctl_changed(ga)
+            if v == 1 and ga in self._fan:
+                self._hass.async_create_task(self.async_fan_exclusive(*self._fan[ga]))
 
     @callback
     def _on_state(self, event) -> None:
@@ -390,6 +403,20 @@ class QuintKnx:
             want = {f: dec for f in valves}
         for fn in valves:
             await self._valve_set(t, fn, want[fn])
+
+    async def async_fan_exclusive(self, t: dict, fn: str) -> None:
+        """A fan speed was switched on: the other speeds of that fan are switched off (only one speed runs at a time)."""
+        sl = t.get("s") or {}
+        for f in FAN_BITS:
+            o = sl.get(f) or {}
+            if f == fn or not is_ga(o.get("w")):
+                continue
+            if self.cache.get(_src(o)) == 0:
+                continue
+            try:
+                await self.async_send(o["w"], "bool", 0)
+            except Exception as err:  # noqa: BLE001
+                _LOG.warning("Quint: fan speed %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
 
     async def _valve_set(self, t: dict, fn: str, want) -> None:
         if want is None:
