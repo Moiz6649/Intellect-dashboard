@@ -48,7 +48,7 @@ FUNCS = {
     # the fan by 1-bit addresses (fan coil actuators with one switch object for every speed)
     "fan_on": ("bool", True), "fan_auto": ("bool", True), "fan_1": ("bool", True), "fan_2": ("bool", True), "fan_3": ("bool", True),
     # the valve command: Quint opens and closes the valve by itself around the setpoint
-    "vcmd": ("bool", True),
+    "vcmd": ("bool", True), "vcmd2": ("bool", True),
 }
 
 VBAND_DEFAULT = 2.0   # degrees below / above the setpoint where the valve opens and closes
@@ -78,6 +78,7 @@ def valve_decision(temp, target, band, heating=True, on=True, window_open=False)
 
 
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
+VALVES = ("vcmd", "vcmd2")                              # the valve commands (an FCU can have two)
 
 
 def _src(sl):
@@ -118,6 +119,8 @@ def clean_kt(raw) -> list:
                 pass
         if t.get("vctl") is True:
             item["vctl"] = True
+        if t.get("vmode") in ("hc", "both"):
+            item["vmode"] = t["vmode"]
         try:
             item["vband"] = max(0.1, min(10.0, float(t["vband"])))
         except (KeyError, TypeError, ValueError):
@@ -292,9 +295,9 @@ class QuintKnx:
         """Follow the group addresses of the own thermostats and ask the devices for their value."""
         cfg = cfg if cfg is not None else (await self._store.async_load() or {})
         self._watch = watch_map(cfg.get("kt"), cfg.get("kd"))
-        self._ctl = {t["id"]: t for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("vctl") and ((t.get("s") or {}).get("vcmd") or {}).get("w")}
+        self._ctl = {t["id"]: t for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("vctl") and any(((t.get("s") or {}).get(f) or {}).get("w") for f in VALVES)}
         self._ctl_ents = {src for t in self._ctl.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
-        self._vstate = {k: v for k, v in self._vstate.items() if k in self._ctl}
+        self._vstate = {k: v for k, v in self._vstate.items() if k[0] in self._ctl}
         self.cache = {k: v for k, v in self.cache.items() if k in self._watch}
         for t in list(self._ctl.values()):
             self._hass.async_create_task(self.async_valve(t))
@@ -368,29 +371,42 @@ class QuintKnx:
             return None
 
     async def async_valve(self, t: dict) -> None:
-        """Open or close the valve of one thermostat around its setpoint."""
-        vc = (t.get("s") or {}).get("vcmd") or {}
-        if not is_ga(vc.get("w")):
+        """Open or close the valve (or the two valves of a fan coil) of one thermostat around its setpoint."""
+        sl = t.get("s") or {}
+        valves = [f for f in VALVES if is_ga((sl.get(f) or {}).get("w"))]
+        if not valves:
             return
         try:
             band = float(t.get("vband", VBAND_DEFAULT))
         except (TypeError, ValueError):
             band = VBAND_DEFAULT
         on, hc, win = self._val(t, "onoff"), self._val(t, "hc"), self._val(t, "window")
-        want = valve_decision(self._val(t, "temp"), self._val(t, "target"), band, heating=(hc is None or hc != 0), on=(on is None or on != 0), window_open=(win == 1))
+        heating = hc is None or hc != 0
+        dec = valve_decision(self._val(t, "temp"), self._val(t, "target"), band, heating=heating, on=(on is None or on != 0), window_open=(win == 1))
+        if len(valves) == 2 and t.get("vmode", "hc") == "hc":
+            # valve 1 is the heating valve and valve 2 the cooling valve: the one that is not needed stays closed
+            want = {"vcmd": dec if heating else False, "vcmd2": False if heating else dec}
+        else:
+            want = {f: dec for f in valves}
+        for fn in valves:
+            await self._valve_set(t, fn, want[fn])
+
+    async def _valve_set(self, t: dict, fn: str, want) -> None:
         if want is None:
             return
+        vc = (t.get("s") or {}).get(fn) or {}
+        key = (t["id"], fn)
         cur = self.cache.get(vc["r"]) if is_ga(vc.get("r")) else None
-        known = (cur == 1) if cur is not None else self._vstate.get(t["id"])
+        known = (cur == 1) if cur is not None else self._vstate.get(key)
         if known is want:
-            self._vstate[t["id"]] = want
+            self._vstate[key] = want
             return
-        prev = self._vstate.get(t["id"])
-        self._vstate[t["id"]] = want
+        prev = self._vstate.get(key)
+        self._vstate[key] = want
         try:
             await self.async_send(vc["w"], "bool", 1 if want else 0)
         except Exception as err:  # noqa: BLE001 - KNX not ready: try again at the next value
-            self._vstate[t["id"]] = prev
+            self._vstate[key] = prev
             _LOG.warning("Quint: valve of %s could not be switched: %s", t.get("name") or t["id"], err)
 
     async def async_send_many(self, items: list) -> dict:
