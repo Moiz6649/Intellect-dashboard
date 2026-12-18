@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.113.0";
+const VER = "1.114.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2429,6 +2429,7 @@ class QuintDashboard extends HTMLElement {
     if (key === "off") { for (const f of SP) await put(f, 0); if ((t.s || {}).fan_on && t.s.fan_on.w) await put("fan_on", 0); return; }
     if (key === "on") return put("fan_on", 1);
     if ((t.s || {}).fan_on && t.s.fan_on.w && this._ktVal(t, "fan_on") !== 1) await put("fan_on", 1);
+    (this._fanLast = this._fanLast || {})[t.id] = key;
     await put(key, 1);
     for (const f of SP) if (f !== key) await put(f, 0);   /* every other speed is switched off, whatever the screen thinks it is */
   }
@@ -2438,10 +2439,19 @@ class QuintDashboard extends HTMLElement {
     if (this._ktGA(sl.w)) return this._kxSet(t.id, fn, v);
     const dm = sl.w.split(".")[0]; try { await this._h.callService(dm, +v ? "turn_on" : "turn_off", { entity_id: sl.w }); } catch (e) { this._toast("Could not switch " + sl.w); }
   }
+  /* what the screen shows at once when the thermostat is switched on: the start speed runs, the other speeds are off (the server does the same) */
+  _ktStartMap(t) {
+    const S = t.s || {}, sp = ["fan_auto", "fan_1", "fan_2", "fan_3"].filter((f) => S[f] && S[f].w && this._ktGA(S[f].w)), z = {};
+    if (S.fan_on && S.fan_on.w && !S.fan_on.r && this._ktGA(S.fan_on.w)) z[S.fan_on.w] = 1;
+    if (!sp.length) return z;
+    let want = t.fanOn === "last" ? (this._fanLast || {})[t.id] : t.fanOn; if (!sp.includes(want)) want = ["fan_1", "fan_2", "fan_3", "fan_auto"].find((f) => sp.includes(f));
+    sp.forEach((f) => { if (!S[f].r) z[S[f].w] = f === want ? 1 : 0; }); return z;
+  }
   async _kxSet(id, fn, v) {
     { const t1 = this._ktList().find((x) => x.id === id); if (t1 && t1.onOwn && fn === "onoff") {   /* the built-in on / off is kept by Quint on the server; off also switches the fan speeds off and closes the valves */
       const on = +v ? 1 : 0, z = { ["q:" + id + ":onoff"]: on };
       if (!on) ["fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2"].forEach((f) => { const o = (t1.s || {})[f]; if (o && o.w && !o.r && this._ktGA(o.w)) z[o.w] = 0; });
+      else Object.assign(z, this._ktStartMap(t1));
       this._kxW = Date.now(); this._kx = { ...(this._kx || {}), ...z }; this._last = null; this._draw(true);
       try { await this._h.callApi("POST", "quint/knx", { thermostat: id, function: "onoff", value: on }); } catch (e) { this._toast("Could not switch it: " + this._err(e, "error")); this._kxPoll(true); }
       return; } }
@@ -2454,6 +2464,7 @@ class QuintDashboard extends HTMLElement {
     const val = sl.t === "bool" ? (+v ? 1 : 0) : +v, src = sl.r || sl.w;
     this._kxW = Date.now();
     if (src === sl.w) { this._kx = { ...(this._kx || {}), [sl.w]: val }; this._last = null; this._draw(true); }
+    if (fn === "onoff" && val === 1) { const z = this._ktStartMap(t); if (Object.keys(z).length) { this._kx = { ...(this._kx || {}), ...z }; this._last = null; this._draw(true); } }
     if (fn === "onoff" && val === 0) {   /* off means every fan speed off and the valves closed: the server does it, the screen shows it at once */
       const z = {}; ["fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2"].forEach((f) => { const o = (t.s || {})[f]; if (o && o.w && !o.r && this._ktGA(o.w)) z[o.w] = 0; });
       if (Object.keys(z).length) { this._kx = { ...(this._kx || {}), ...z }; this._last = null; this._draw(true); }
@@ -2512,9 +2523,9 @@ class QuintDashboard extends HTMLElement {
     }
     let fn2 = can("fan") ? rowB("Fan", [[0, "Auto"], [1, "1"], [2, "2"], [3, "3"]].map(([n, l]) => `<button class="${g("fan") === n ? "on" : ""}" ${this._ktAct(t, "fan", n)}>${l}</button>`)) : "";
     if (!fn2) {   /* the fan by 1-bit addresses: one button for every speed */
-      const FB = [["fan_auto", "Auto"], ["fan_1", "1"], ["fan_2", "2"], ["fan_3", "3"]].filter(([f]) => can(f)), sp = FB.map(([f]) => g(f)), fOff = can("fan_on") ? g("fan_on") === 0 : sp.length && sp.every((x) => x === 0);
+      const FB = [["fan_auto", "Auto"], ["fan_1", "1"], ["fan_2", "2"], ["fan_3", "3"]].filter(([f]) => can(f)), sp = FB.map(([f]) => g(f)), fOff = can("fan_on") ? g("fan_on") === 0 || !sp.some((x) => x === 1) : !sp.some((x) => x === 1);   /* off = no speed runs */
       const bt = (key, label, on) => `<button class="${on ? "on" : ""}" data-kx="${E(t.id)}|fanbit|${key}">${label}</button>`;
-      if (FB.length) fn2 = rowB("Fan", [...(can("fan_on") ? [bt("off", "Off", fOff)] : []), ...FB.map(([f, l]) => bt(f, l, g(f) === 1 && !fOff))]);
+      if (FB.length) fn2 = rowB("Fan", [bt("off", "Off", fOff), ...FB.map(([f, l]) => bt(f, l, g(f) === 1 && !fOff))]);
       else if (can("fan_on")) fn2 = rowB("Fan", [bt("off", "Off", g("fan_on") === 0), bt("on", "On", g("fan_on") === 1)]);
     }
     const warn = this._kxOk === false && Object.values(t.s || {}).some((x) => this._ktGA(x.w) || this._ktGA(x.r)) ? '<div class="thf"><span class="thx w">KNX is not running in Home Assistant</span></div>' : "";
@@ -2583,7 +2594,8 @@ class QuintDashboard extends HTMLElement {
       row("Use the built-in setpoint", "on: Quint keeps the wanted temperature itself (the + and − on the card), no KNX address is needed. The valves compare it with the room temperature", tg(!!t.spOwn, `data-s="ktsp|${E(t.id)}"`)) +
       row("Use the built-in on / off", "on: Quint keeps the power state itself (the power button on the card), no KNX address is needed. Off switches the fan speeds off and closes the valves", tg(!!t.onOwn, `data-s="ktop|${E(t.id)}"`)) +
       `<div class="lbl" style="margin:14px 4px 6px"><b>Temperature, setpoint, on / off, fan speed</b></div>` + this._KF().filter((f) => f[3] === 0 && !(t.spOwn && f[0] === "target") && !(t.onOwn && f[0] === "onoff")).map(one).join("") + `<div class="lbl" style="margin:14px 4px 6px"><b>Valves</b></div>` + valve + this._KF().filter((f) => f[3] === 4).map(one).join("") +
-      grp(5, "Fan by 1-bit addresses (instead of the 1 byte fan speed)") + grp(1, "Operation mode") + grp(2, "Setpoints of the modes") + grp(3, "Information and switches") +
+      grp(5, "Fan by 1-bit addresses (instead of the 1 byte fan speed)") +
+      (["fan_auto", "fan_1", "fan_2", "fan_3"].some((f) => ((t.s || {})[f] || {}).w) ? row("Fan speed when switched on", "when the thermostat is switched on the fan starts at this speed. Off on the card switches every speed off", `<select ${at("fanOn")} style="width:200px"><option value="">${((t.s || {}).fan_1 || {}).w ? "Speed 1" : "The lowest speed"} (default)</option>${[["fan_auto", "Auto"], ["fan_2", "Speed 2"], ["fan_3", "Speed 3"]].filter(([f]) => ((t.s || {})[f] || {}).w).map(([f, n]) => `<option value="${f}" ${t.fanOn === f ? "selected" : ""}>${n}</option>`).join("")}<option value="last" ${t.fanOn === "last" ? "selected" : ""}>The last speed used</option></select>`) : "") + grp(1, "Operation mode") + grp(2, "Setpoints of the modes") + grp(3, "Information and switches") +
       `<div class="btns" style="justify-content:flex-end;margin-top:12px;position:sticky;bottom:-1px;padding:10px 0 4px;background:#1a2136"><button data-s="ktclose|1">Cancel</button><button class="pri" data-s="ktsave|1">Save</button></div></div></div>`;
   }
   _kdSheet() {
@@ -3441,6 +3453,7 @@ class QuintDashboard extends HTMLElement {
       const val = e.target.value.trim();
       if (k === "name") t.name = val.replace(/[<>&"'\\]/g, "").slice(0, 40); else if (k === "room") t.room = val;
       else if (["min", "max", "step"].includes(k)) { if (val === "" || !Number.isFinite(+val)) delete t[k]; else t[k] = +val; }
+      else if (k === "fanOn") { if (["fan_auto", "fan_2", "fan_3", "last"].includes(val)) t.fanOn = val; else delete t.fanOn; }
       else if (k === "vband") { if (val === "" || !Number.isFinite(+val.replace(",", "."))) delete t.vband; else t.vband = Math.max(0.1, Math.min(10, +val.replace(",", "."))); }
       if (dr) { this._last = null; this._draw(true); return; }
       this._c.kt = L; this._save(); this._last = null; this._draw(true); return;

@@ -151,6 +151,8 @@ def clean_kt(raw) -> list:
             item["onOwn"] = True    # the on / off state is kept by Quint itself, no KNX address needed
             if t.get("on") is False:
                 item["on"] = False
+        if t.get("fanOn") in FAN_BITS or t.get("fanOn") == "last":
+            item["fanOn"] = t["fanOn"]   # the fan speed that starts when the thermostat is switched on (default: speed 1)
         if t.get("vctl") is True:
             item["vctl"] = True
         if t.get("vmode") in ("hc", "both"):
@@ -302,6 +304,8 @@ class QuintKnx:
         self._sp: dict = {}         # thermostat id -> built-in setpoint (only for thermostats that use it)
         self._on: dict = {}         # thermostat id -> built-in on / off state (only for thermostats that use it)
         self._pwr: dict = {}        # address / entity of the on-off function -> thermostat that has fans to switch off with it
+        self._lastfan: dict = {}    # thermostat id -> the fan speed (function) that ran last
+        self._speed: dict = {}      # address of a fan speed -> (thermostat id, function), to remember the last speed
         self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
         self._unsub_state = None
 
@@ -342,9 +346,15 @@ class QuintKnx:
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
             src = _src(sl.get("onoff"))
-            if src and any(is_ga((sl.get(f) or {}).get("w")) for f in FAN_ALL):
+            if src and any(is_ga((sl.get(f) or {}).get("w")) for f in FAN_ALL + ("fan",)):
                 self._pwr[src] = t
         self._ctl_ents |= {k for k in self._pwr if not is_ga(k)}
+        self._speed = {}
+        for t in cfg.get("kt") or []:
+            for f in FAN_BITS:
+                src = _src(((t or {}).get("s") or {}).get(f))
+                if is_ga(src):
+                    self._speed[src] = (t.get("id"), f)
         self._fan = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -394,10 +404,15 @@ class QuintKnx:
             return
         v = decode(t, d.get("value"), d.get("data"))
         if v is not None:
+            before = self.cache.get(ga)
             self.cache[ga] = v
             self._ctl_changed(ga)
             if v == 0 and ga in self._pwr:
                 self._hass.async_create_task(self.async_fan_off(self._pwr[ga]))
+            if v == 1 and before == 0 and ga in self._pwr:   # switched on (a status that only repeats "on" starts nothing)
+                self._hass.async_create_task(self.async_fan_start(self._pwr[ga]))
+            if v == 1 and ga in self._speed:
+                self._lastfan[self._speed[ga][0]] = self._speed[ga][1]
             if v == 1 and ga in self._fan:
                 self._hass.async_create_task(self.async_fan_exclusive(*self._fan[ga]))
 
@@ -409,6 +424,9 @@ class QuintKnx:
             ns = (event.data or {}).get("new_state")
             if eid in self._pwr and ns is not None and str(ns.state).lower() in ("off", "false", "closed", "unlocked"):
                 self._hass.async_create_task(self.async_fan_off(self._pwr[eid]))
+            os_ = (event.data or {}).get("old_state")
+            if eid in self._pwr and ns is not None and str(ns.state).lower() in ("on", "true") and os_ is not None and str(os_.state).lower() in ("off", "false"):
+                self._hass.async_create_task(self.async_fan_start(self._pwr[eid]))
 
     def _ctl_changed(self, src) -> None:
         """A value that a valve control reads has changed: look at those thermostats again."""
@@ -501,6 +519,8 @@ class QuintKnx:
         self._on[tid] = on
         if not on:
             await self.async_fan_off(t)
+        else:
+            await self.async_fan_start(t)
         if tid in self._ctl:
             self._hass.async_create_task(self.async_valve(self._ctl[tid]))
         return on
@@ -518,6 +538,40 @@ class QuintKnx:
                     self._vstate[(t.get("id"), f)] = False
             except Exception as err:  # noqa: BLE001
                 _LOG.warning("Quint: %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
+
+    def note_fan(self, tid: str, fn: str) -> None:
+        """Remember the fan speed that was switched on last."""
+        if fn in FAN_BITS:
+            self._lastfan[tid] = fn
+
+    async def async_fan_start(self, t: dict) -> None:
+        """The thermostat was switched on: the fan starts at speed 1 (or the speed chosen for this, or the last one used).
+        Nothing happens when a speed is already on."""
+        sl = t.get("s") or {}
+        speeds = [f for f in FAN_BITS if is_ga((sl.get(f) or {}).get("w"))]
+        fan_on = sl.get("fan_on") or {}
+        byte = sl.get("fan") or {}
+        if not speeds and not is_ga(fan_on.get("w")) and not is_ga(byte.get("w")):
+            return
+        if any(self.cache.get(_src(sl.get(f))) == 1 for f in speeds):
+            return
+        pick = None
+        if speeds:
+            want = t.get("fanOn")
+            if want == "last":
+                want = self._lastfan.get(t.get("id"))
+            pick = want if want in speeds else next((f for f in ("fan_1", "fan_2", "fan_3", "fan_auto") if f in speeds), None)
+        try:
+            if is_ga(fan_on.get("w")):
+                await self.async_send(fan_on["w"], "bool", 1)
+            if pick:
+                await self.async_send(sl[pick]["w"], "bool", 1)
+                self._lastfan[t.get("id")] = pick
+                await self.async_fan_exclusive(t, pick)
+            elif is_ga(byte.get("w")):
+                await self.async_send(byte["w"], byte.get("t") if byte.get("t") in ("u8", "percent") else "u8", 1)   # the 1 byte fan: 1 = speed 1 (0 is Auto)
+        except Exception as err:  # noqa: BLE001
+            _LOG.warning("Quint: the fan of %s could not be started: %s", t.get("name") or t.get("id"), err)
 
     async def async_fan_exclusive(self, t: dict, fn: str) -> None:
         """A fan speed was switched on: the other speeds of that fan are switched off (only one speed runs at a time)."""

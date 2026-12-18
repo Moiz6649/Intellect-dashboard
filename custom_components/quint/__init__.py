@@ -353,6 +353,10 @@ class QuintKnxView(HomeAssistantView):
             res = await self._knx.async_send(sl["w"], sl.get("t", KNX_FUNCS[fn][0]), body.get("value"))
             if fn == "onoff" and str(body.get("value")).strip().lower() in ("0", "false", "off"):
                 await self._knx.async_fan_off(t)   # off means every fan speed off
+            elif fn == "onoff" and str(body.get("value")).strip().lower() in ("1", "true", "on"):
+                await self._knx.async_fan_start(t)   # on means a fan speed runs
+            elif fn in ("fan_auto", "fan_1", "fan_2", "fan_3") and str(body.get("value")).strip().lower() in ("1", "true", "on"):
+                self._knx.note_fan(t["id"], fn)
             return self.json(res)
         except HomeAssistantError as err:
             return self.json_message(str(err), 400)
