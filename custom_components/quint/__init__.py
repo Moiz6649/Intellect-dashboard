@@ -55,6 +55,12 @@ class QuintConfigView(HomeAssistantView):
             for x in data["kt"]:
                 if x.get("spOwn") and x["id"] in old_sp:
                     x["sp"] = old_sp[x["id"]]
+            old_on = {x.get("id"): x.get("on") for x in old.get("kt") or [] if isinstance(x, dict) and x.get("on") is False}
+            for x in data["kt"]:
+                if x.get("onOwn"):
+                    x.pop("on", None)
+                    if x["id"] in old_on:
+                        x["on"] = False
         if "kd" in data:
             data["kd"] = clean_kd(data["kd"])
         await self._store.async_save(data)
@@ -330,6 +336,11 @@ class QuintKnxView(HomeAssistantView):
                 return self.json_message(str(err), 400)
         t = next((x for x in cfg.get("kt") or [] if x.get("id") == body.get("thermostat")), None)
         fn = str(body.get("function", ""))
+        if t and t.get("onOwn") and fn == "onoff":
+            try:
+                return self.json({"ok": True, "value": int(await self._knx.async_set_on(t["id"], body.get("value")))})
+            except HomeAssistantError as err:
+                return self.json_message(str(err), 400)
         if t and t.get("spOwn") and fn == "target":
             try:
                 return self.json({"ok": True, "value": await self._knx.async_set_sp(t["id"], body.get("value"))})

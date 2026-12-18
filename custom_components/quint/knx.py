@@ -147,6 +147,10 @@ def clean_kt(raw) -> list:
                 item["sp"] = max(-40.0, min(100.0, float(t["sp"])))
             except (KeyError, TypeError, ValueError):
                 pass
+        if t.get("onOwn") is True:
+            item["onOwn"] = True    # the on / off state is kept by Quint itself, no KNX address needed
+            if t.get("on") is False:
+                item["on"] = False
         if t.get("vctl") is True:
             item["vctl"] = True
         if t.get("vmode") in ("hc", "both"):
@@ -296,6 +300,7 @@ class QuintKnx:
         self._ctl_ents: set = set()  # Home Assistant entities those thermostats read
         self._vstate: dict = {}     # (thermostat id, valve function) -> last valve command sent (True open / False closed)
         self._sp: dict = {}         # thermostat id -> built-in setpoint (only for thermostats that use it)
+        self._on: dict = {}         # thermostat id -> built-in on / off state (only for thermostats that use it)
         self._pwr: dict = {}        # address / entity of the on-off function -> thermostat that has fans to switch off with it
         self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
         self._unsub_state = None
@@ -332,6 +337,7 @@ class QuintKnx:
         self._ctl_ents = {src for t in self._ctl.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
         self._vstate = {k: v for k, v in self._vstate.items() if k[0] in self._ctl}
         self._sp = {t["id"]: sp_of(t) for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("spOwn")}
+        self._on = {t["id"]: t.get("on") is not False for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("onOwn")}
         self._pwr = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -414,6 +420,8 @@ class QuintKnx:
         """The value of a thermostat function: from its group address or its Home Assistant entity; None when unknown."""
         if fn == "target" and t.get("spOwn"):
             return self._sp.get(t.get("id"), sp_of(t))
+        if fn == "onoff" and t.get("onOwn"):
+            return 1.0 if self._on.get(t.get("id"), t.get("on") is not False) else 0.0
         src = _src((t.get("s") or {}).get(fn))
         if not src:
             return None
@@ -453,7 +461,7 @@ class QuintKnx:
 
     def values(self) -> dict:
         """What the screens show: the followed group addresses, and the built-in setpoints as "q:<thermostat>:target"."""
-        return {**self.cache, **{f"q:{k}:target": v for k, v in self._sp.items()}}
+        return {**self.cache, **{f"q:{k}:target": v for k, v in self._sp.items()}, **{f"q:{k}:onoff": 1 if v else 0 for k, v in self._on.items()}}
 
     async def async_set_sp(self, tid: str, value) -> float:
         """Set the built-in setpoint of a thermostat; the valves are looked at again with the new value."""
@@ -475,6 +483,27 @@ class QuintKnx:
         if tid in self._ctl:
             self._hass.async_create_task(self.async_valve(self._ctl[tid]))
         return v
+
+    async def async_set_on(self, tid: str, value) -> bool:
+        """Switch a thermostat with the built-in on / off. Off also switches the fan speeds off and closes the valves."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        cfg = await self._store.async_load() or {}
+        t = next((x for x in cfg.get("kt") or [] if isinstance(x, dict) and x.get("id") == tid and x.get("onOwn")), None)
+        if t is None:
+            raise HomeAssistantError("This thermostat has no built-in on / off")
+        on = str(value).strip().lower() in ("1", "true", "on", "yes")
+        if on:
+            t.pop("on", None)
+        else:
+            t["on"] = False
+        await self._store.async_save(cfg)
+        self._on[tid] = on
+        if not on:
+            await self.async_fan_off(t)
+        if tid in self._ctl:
+            self._hass.async_create_task(self.async_valve(self._ctl[tid]))
+        return on
 
     async def async_fan_off(self, t: dict) -> None:
         """The thermostat was switched off: every fan speed (and the fan on/off address) is switched off and the valves are closed."""
