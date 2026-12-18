@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.111.2";
+const VER = "1.112.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1953,6 +1953,7 @@ class QuintDashboard extends HTMLElement {
     else if (a === "kdhome") { const x = this._kdList().find((y) => y.id === v); if (x) x.home = x.home === false; c.kd = this._kdList(); this._last = null; }
     else if (a === "kdhide") { const h = c.hide || []; c.hide = h.includes(v) ? h.filter((i) => i !== v) : [...h, v]; this._last = null; }
     else if (a === "ktv") { const t = this._ktD && this._ktD.id === v ? this._ktD : this._ktList().find((x) => x.id === v); if (t) { t.vctl = !t.vctl; } this._last = null; return this._draw(true); }
+    else if (a === "ktsp") { const t = this._ktD && this._ktD.id === v ? this._ktD : null; if (t) { t.spOwn = !t.spOwn; if (!t.spOwn) delete t.sp; } this._last = null; return this._draw(true); }
     else if (a === "ktvm") { const i = v.indexOf("|"), t = this._ktD && this._ktD.id === v.slice(0, i) ? this._ktD : null; if (t) t.vmode = v.slice(i + 1) === "both" ? "both" : "hc"; this._last = null; return this._draw(true); }
     else if (a === "ktdel") { c.kt = this._ktList().filter((t) => t.id !== v); this._last = null; }
     else if (a === "grp") { c.grp = { ...(c.grp || {}), on: !this._grpOpts().on }; this._last = null; }
@@ -2400,6 +2401,7 @@ class QuintDashboard extends HTMLElement {
   _ktLim(t) { const n = (v, d) => (Number.isFinite(+v) && v !== "" && v != null ? +v : d); return { mn: n(t.min, 5), mx: n(t.max, 35), st: n(t.step, 0.5) || 0.5 }; }
   /* the value of a function: from the status address (or the write address), or from the entity; null when unknown */
   _ktVal(t, fn) {
+    if (fn === "target" && t.spOwn) { const v = (this._kx || {})["q:" + t.id + ":target"], lim = this._ktLim(t); return v != null ? +v : Math.max(lim.mn, Math.min(lim.mx, Number.isFinite(+t.sp) && t.sp != null ? +t.sp : 21)); }
     const sl = (t.s || {})[fn]; if (!sl) return null;
     const src = sl.r || sl.w; if (!src) return null;
     if (this._ktGA(src)) { const v = (this._kx || {})[src]; return v == null ? null : +v; }
@@ -2409,6 +2411,7 @@ class QuintDashboard extends HTMLElement {
   }
   /* what a button does: a KNX write (data-kx) or a Home Assistant service on the entity chosen for that function */
   _ktAct(t, fn, v) {
+    if (fn === "target" && t.spOwn) return `data-kx="${this._esc(t.id)}|target|${this._esc(String(v))}"`;
     const sl = (t.s || {})[fn]; if (!sl || !sl.w) return "";
     const E = (x) => this._esc(x), w = sl.w;
     if (this._ktGA(w)) return `data-kx="${E(t.id)}|${fn}|${E(String(v))}"`;
@@ -2433,6 +2436,10 @@ class QuintDashboard extends HTMLElement {
     const dm = sl.w.split(".")[0]; try { await this._h.callService(dm, +v ? "turn_on" : "turn_off", { entity_id: sl.w }); } catch (e) { this._toast("Could not switch " + sl.w); }
   }
   async _kxSet(id, fn, v) {
+    { const t0 = this._ktList().find((x) => x.id === id); if (t0 && t0.spOwn && fn === "target") {   /* the built-in setpoint is kept by Quint on the server */
+      const lim = this._ktLim(t0), val = Math.round(Math.max(lim.mn, Math.min(lim.mx, +v)) * 100) / 100; this._kxW = Date.now(); this._kx = { ...(this._kx || {}), ["q:" + id + ":target"]: val }; this._last = null; this._draw(true);
+      try { await this._h.callApi("POST", "quint/knx", { thermostat: id, function: "target", value: val }); } catch (e) { this._toast("Could not set the temperature: " + this._err(e, "error")); this._kxPoll(true); }
+      return; } }
     if (fn === "fanbit") { const t = this._ktList().find((x) => x.id === id); return t ? this._ktFanBit(t, v) : undefined; }
     const t = this._ktList().find((x) => x.id === id), sl = t && (t.s || {})[fn]; if (!sl) return;
     const val = sl.t === "bool" ? (+v ? 1 : 0) : +v, src = sl.r || sl.w;
@@ -2454,9 +2461,9 @@ class QuintDashboard extends HTMLElement {
       }
     } catch (e) {} finally { this._kxBusy = false; }
   }
-  _kxTick() { if (!this._ktList().length && !this._kdList().length) return; const n = Date.now(); if (n - (this._kxt || 0) > 4000) { this._kxt = n; this._kxPoll(); } }
+  _kxTick() { if (!this._ktList().length && !this._kdList().length) return; if (document.hidden) return; const n = Date.now(); if (n - (this._kxt || 0) > 900) { this._kxt = n; this._kxPoll(); } }
   _ktCard(t) {
-    const E = (x) => this._esc(x), g = (fn) => this._ktVal(t, fn), can = (fn) => !!(((t.s || {})[fn] || {}).w), o = this._thOpts(), lim = this._ktLim(t), has = (fn) => !!(t.s || {})[fn];
+    const E = (x) => this._esc(x), g = (fn) => this._ktVal(t, fn), can = (fn) => !!(((t.s || {})[fn] || {}).w) || (fn === "target" && !!t.spOwn), o = this._thOpts(), lim = this._ktLim(t), has = (fn) => !!(t.s || {})[fn] || (fn === "target" && !!t.spOwn);
     const cur = g("temp"), tg = g("target"), onv = g("onoff"), hum = g("hum");
     /* what the valves report: any value above 0 is open (a valve status can be 1 bit or a percent); the card then says Heating / Cooling, also when there is no heating or cooling status address */
     const vo = (fn) => { const v = g(fn); return v == null || Number.isNaN(v) ? null : v > 0; }, v1o = vo("vcmd"), v2o = vo("vcmd2"), vpo = vo("valve"), hcv = g("hc"), twoHC = has("vcmd") && has("vcmd2") && t.vmode !== "both";
@@ -2560,7 +2567,8 @@ class QuintDashboard extends HTMLElement {
       row("Name", "shown on the card", `<input type="text" ${at("name")} value="${E(t.name || "")}" placeholder="Living room FCU" style="width:200px">`) +
       row("Room", "the card shows in this room and on the Climate page", `<select ${at("room")} style="width:200px"><option value="">No room</option>${rooms.map((r) => `<option value="${E(r.id)}" ${t.room === r.id ? "selected" : ""}>${E(r.name)}</option>`).join("")}</select>`) +
       row("Setpoint range and step", "lowest, highest and the step of the + / − buttons", `<div class="kte"><input class="kn" type="text" inputmode="decimal" ${at("min")} value="${t.min != null ? E(t.min) : ""}" placeholder="${lim.mn}" ><input class="kn" type="text" inputmode="decimal" ${at("max")} value="${t.max != null ? E(t.max) : ""}" placeholder="${lim.mx}" ><input class="kn" type="text" inputmode="decimal" ${at("step")} value="${t.step != null ? E(t.step) : ""}" placeholder="${lim.st}" ></div>`) +
-      grp(0, "Temperature, setpoint, on / off, fan speed") + `<div class="lbl" style="margin:14px 4px 6px"><b>Valves</b></div>` + valve + this._KF().filter((f) => f[3] === 4).map(one).join("") +
+      row("Use the built-in setpoint", "on: Quint keeps the wanted temperature itself (the + and − on the card), no KNX address is needed. The valves compare it with the room temperature", tg(!!t.spOwn, `data-s="ktsp|${E(t.id)}"`)) +
+      `<div class="lbl" style="margin:14px 4px 6px"><b>Temperature, setpoint, on / off, fan speed</b></div>` + this._KF().filter((f) => f[3] === 0 && !(t.spOwn && f[0] === "target")).map(one).join("") + `<div class="lbl" style="margin:14px 4px 6px"><b>Valves</b></div>` + valve + this._KF().filter((f) => f[3] === 4).map(one).join("") +
       grp(5, "Fan by 1-bit addresses (instead of the 1 byte fan speed)") + grp(1, "Operation mode") + grp(2, "Setpoints of the modes") + grp(3, "Information and switches") +
       `<div class="btns" style="justify-content:flex-end;margin-top:12px;position:sticky;bottom:-1px;padding:10px 0 4px;background:#1a2136"><button data-s="ktclose|1">Cancel</button><button class="pri" data-s="ktsave|1">Save</button></div></div></div>`;
   }

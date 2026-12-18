@@ -79,11 +79,33 @@ def valve_decision(temp, target, band, heating=True, on=True, window_open=False)
 
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
 FAN_BITS = ("fan_auto", "fan_1", "fan_2", "fan_3")      # fan speeds by 1-bit addresses: only one of them can be on
+SP_DEFAULT = 21.0   # the built-in setpoint of a thermostat until somebody sets it
 VALVES = ("vcmd", "vcmd2")                              # the valve commands (an FCU can have two)
 
 
 def _src(sl):
     return (sl or {}).get("r") or (sl or {}).get("w") or ""
+
+
+def sp_limits(t) -> tuple:
+    """(lowest, highest) setpoint of a thermostat."""
+    def num(k, d):
+        try:
+            return float(t[k])
+        except (KeyError, TypeError, ValueError):
+            return d
+    lo, hi = num("min", 5.0), num("max", 35.0)
+    return (lo, hi) if hi > lo else (5.0, 35.0)
+
+
+def sp_of(t) -> float:
+    """The built-in setpoint of a thermostat (the start value inside its range until somebody sets it)."""
+    lo, hi = sp_limits(t)
+    try:
+        v = float(t["sp"])
+    except (KeyError, TypeError, ValueError):
+        v = SP_DEFAULT
+    return max(lo, min(hi, v))
 
 
 def is_ga(text) -> bool:
@@ -116,6 +138,12 @@ def clean_kt(raw) -> list:
         for k in ("min", "max", "step"):
             try:
                 item[k] = float(t[k])
+            except (KeyError, TypeError, ValueError):
+                pass
+        if t.get("spOwn") is True:
+            item["spOwn"] = True    # the setpoint is kept by Quint itself, no KNX address needed
+            try:
+                item["sp"] = max(-40.0, min(100.0, float(t["sp"])))
             except (KeyError, TypeError, ValueError):
                 pass
         if t.get("vctl") is True:
@@ -266,6 +294,7 @@ class QuintKnx:
         self._ctl: dict = {}        # thermostat id -> thermostat with valve control switched on
         self._ctl_ents: set = set()  # Home Assistant entities those thermostats read
         self._vstate: dict = {}     # (thermostat id, valve function) -> last valve command sent (True open / False closed)
+        self._sp: dict = {}         # thermostat id -> built-in setpoint (only for thermostats that use it)
         self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
         self._unsub_state = None
 
@@ -300,6 +329,7 @@ class QuintKnx:
         self._ctl = {t["id"]: t for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("vctl") and any(((t.get("s") or {}).get(f) or {}).get("w") for f in VALVES)}
         self._ctl_ents = {src for t in self._ctl.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
         self._vstate = {k: v for k, v in self._vstate.items() if k[0] in self._ctl}
+        self._sp = {t["id"]: sp_of(t) for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("spOwn")}
         self._fan = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -367,6 +397,8 @@ class QuintKnx:
 
     def _val(self, t, fn):
         """The value of a thermostat function: from its group address or its Home Assistant entity; None when unknown."""
+        if fn == "target" and t.get("spOwn"):
+            return self._sp.get(t.get("id"), sp_of(t))
         src = _src((t.get("s") or {}).get(fn))
         if not src:
             return None
@@ -403,6 +435,31 @@ class QuintKnx:
             want = {f: dec for f in valves}
         for fn in valves:
             await self._valve_set(t, fn, want[fn])
+
+    def values(self) -> dict:
+        """What the screens show: the followed group addresses, and the built-in setpoints as "q:<thermostat>:target"."""
+        return {**self.cache, **{f"q:{k}:target": v for k, v in self._sp.items()}}
+
+    async def async_set_sp(self, tid: str, value) -> float:
+        """Set the built-in setpoint of a thermostat; the valves are looked at again with the new value."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        cfg = await self._store.async_load() or {}
+        t = next((x for x in cfg.get("kt") or [] if isinstance(x, dict) and x.get("id") == tid and x.get("spOwn")), None)
+        if t is None:
+            raise HomeAssistantError("This thermostat has no built-in setpoint")
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            raise HomeAssistantError("Needs a number") from None
+        lo, hi = sp_limits(t)
+        v = round(max(lo, min(hi, v)), 2)
+        t["sp"] = v
+        await self._store.async_save(cfg)
+        self._sp[tid] = v
+        if tid in self._ctl:
+            self._hass.async_create_task(self.async_valve(self._ctl[tid]))
+        return v
 
     async def async_fan_exclusive(self, t: dict, fn: str) -> None:
         """A fan speed was switched on: the other speeds of that fan are switched off (only one speed runs at a time)."""

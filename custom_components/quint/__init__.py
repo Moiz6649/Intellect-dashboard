@@ -50,6 +50,11 @@ class QuintConfigView(HomeAssistantView):
             data["thermo"]["cond"] = clean_thermo_cond(data["thermo"].get("cond"))
         if "kt" in data:
             data["kt"] = clean_kt(data["kt"])
+            # the built-in setpoint is changed on the thermostat, never by saving the settings: keep the one that runs
+            old_sp = {x.get("id"): x.get("sp") for x in old.get("kt") or [] if isinstance(x, dict) and x.get("sp") is not None}
+            for x in data["kt"]:
+                if x.get("spOwn") and x["id"] in old_sp:
+                    x["sp"] = old_sp[x["id"]]
         if "kd" in data:
             data["kd"] = clean_kd(data["kd"])
         await self._store.async_save(data)
@@ -276,7 +281,7 @@ class QuintKnxView(HomeAssistantView):
         self._store = store
 
     async def get(self, request):
-        return self.json({"knx": self._knx.available, "values": self._knx.cache})
+        return self.json({"knx": self._knx.available, "values": self._knx.values()})
 
     async def post(self, request):
         from homeassistant.exceptions import HomeAssistantError
@@ -325,6 +330,11 @@ class QuintKnxView(HomeAssistantView):
                 return self.json_message(str(err), 400)
         t = next((x for x in cfg.get("kt") or [] if x.get("id") == body.get("thermostat")), None)
         fn = str(body.get("function", ""))
+        if t and t.get("spOwn") and fn == "target":
+            try:
+                return self.json({"ok": True, "value": await self._knx.async_set_sp(t["id"], body.get("value"))})
+            except HomeAssistantError as err:
+                return self.json_message(str(err), 400)
         sl = ((t or {}).get("s") or {}).get(fn)
         if not sl or fn not in KNX_FUNCS or not KNX_FUNCS[fn][1] or not is_ga(sl.get("w")):
             return self.json_message("No group address to write for this function", 400)
