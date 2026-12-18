@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.111.1";
+const VER = "1.111.2";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -356,7 +356,7 @@ h2{font-weight:600;font-size:11px;letter-spacing:2px;text-transform:uppercase;co
 .thy{display:flex;flex-direction:column;gap:10px;flex:1;min-width:130px}
 .ths{display:flex;flex-direction:column;gap:4px}.ths small{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.8px}.ths>div{display:flex;align-items:center;gap:10px}.ths b{font-size:22px;font-weight:600;min-width:64px;text-align:center}
 .ths button{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:var(--tx);font:inherit;font-size:20px;line-height:1;cursor:pointer;padding:0}.ths button:active{transform:scale(.93)}
-.thf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.thx{font-size:11px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--mu)}.thx.w{background:rgba(255,138,61,.2);color:#ffb27a}
+.thf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.thx{font-size:11px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--mu)}.thx.vo{background:rgba(255,185,110,.22);color:#ffc994}.thx.w{background:rgba(255,138,61,.2);color:#ffb27a}
 .thsp{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 10px}.thsp .ths{flex:1 1 130px}.thx.tb{border:0;font:inherit;font-size:11px;cursor:pointer;color:var(--tx)}.thx.tb.on{background:var(--ac,#e8c98f);color:#1a1408}
 .the{display:flex;flex-wrap:nowrap;gap:8px;align-items:center}.the input{width:230px;min-width:0}.the em{font-style:normal;font-size:11px;color:var(--mu)}.the em.bad{color:#ff8a8a}
 .thg{display:flex;flex-direction:column;gap:6px}.thg>small{font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.8px}
@@ -2457,7 +2457,11 @@ class QuintDashboard extends HTMLElement {
   _kxTick() { if (!this._ktList().length && !this._kdList().length) return; const n = Date.now(); if (n - (this._kxt || 0) > 4000) { this._kxt = n; this._kxPoll(); } }
   _ktCard(t) {
     const E = (x) => this._esc(x), g = (fn) => this._ktVal(t, fn), can = (fn) => !!(((t.s || {})[fn] || {}).w), o = this._thOpts(), lim = this._ktLim(t), has = (fn) => !!(t.s || {})[fn];
-    const cur = g("temp"), tg = g("target"), onv = g("onoff"), off = onv === 0, heat = g("heat_st") === 1, cool = g("cool_st") === 1, hum = g("hum");
+    const cur = g("temp"), tg = g("target"), onv = g("onoff"), hum = g("hum");
+    /* what the valves report: any value above 0 is open (a valve status can be 1 bit or a percent); the card then says Heating / Cooling, also when there is no heating or cooling status address */
+    const vo = (fn) => { const v = g(fn); return v == null || Number.isNaN(v) ? null : v > 0; }, v1o = vo("vcmd"), v2o = vo("vcmd2"), vpo = vo("valve"), hcv = g("hc"), twoHC = has("vcmd") && has("vcmd2") && t.vmode !== "both";
+    const heatV = twoHC ? v1o === true : (v1o === true || v2o === true || vpo === true) && hcv !== 0, coolV = twoHC ? v2o === true : (v1o === true || v2o === true || vpo === true) && hcv === 0;
+    const offRaw = onv === 0, off = offRaw && !heatV && !coolV, heat = g("heat_st") === 1 || heatV, cool = g("cool_st") === 1 || coolV;
     const col = off ? "#8d9ab8" : cool ? "#4da3ff" : heat ? "#ff8a3d" : "#e8c98f", MODES = [[1, "comfort"], [2, "away"], [3, "eco"], [4, "frost"]];
     const om = g("opmode"), omName = om != null && !Number.isNaN(om) ? (MODES.find((m) => m[0] === om) || [0, ""])[1] : "";
     const lab = off ? "Off" : cool ? "Cooling" : heat ? "Heating" : omName ? this._thName(omName) : "Idle";
@@ -2470,11 +2474,11 @@ class QuintDashboard extends HTMLElement {
       if (tg != null) ctl += stp("Target", "target", tg, lim.mn, lim.mx, lim.st, "°");
       const sh = g("shift"); if (sh != null && has("shift")) ctl += stp("Shift", "shift", sh, -128, 127, 1, ((t.s.shift || {}).t === "temp" ? "°" : ""));
     }
-    const pw = has("onoff") && can("onoff") ? `<button class="thp ${off ? "" : "on"}" ${this._ktAct(t, "onoff", off ? 1 : 0)} title="${off ? "Turn on" : "Turn off"}">${PWR_I}</button>` : "";
+    const pw = has("onoff") && can("onoff") ? `<button class="thp ${offRaw ? "" : "on"}" ${this._ktAct(t, "onoff", offRaw ? 1 : 0)} title="${offRaw ? "Turn on" : "Turn off"}">${PWR_I}</button>` : "";
     const edit = this._admin() ? `<button class="thp the2" data-s="ktedit|${E(t.id)}" title="Edit the thermostat">${GEAR_I}</button>` : "";
     const tb = (fn, label) => { if (!can(fn)) return ""; const on = g(fn) === 1; return `<button class="thx tb ${on ? "on" : ""}" ${this._ktAct(t, fn, on ? 0 : 1)}>${E(label)}</button>`; };
     const unit = (fn) => { const sl = (t.s || {})[fn] || {}, src = sl.r || sl.w; return src && !this._ktGA(src) && this._h.states[src] ? this._h.states[src].attributes.unit_of_measurement || "" : ""; };
-    const v1 = (fn) => g(fn), xs = [g("window") === 1 ? '<span class="thx w">Window open</span>' : "", has("presence") && g("presence") != null ? `<span class="thx">${g("presence") === 1 ? "Occupied" : "Empty"}</span>` : "", v1("valve") != null ? `<span class="thx">Valve ${Math.round(v1("valve"))}%</span>` : v1("vcmd") != null ? `<span class="thx">Valve ${v1("vcmd") === 1 ? "open" : "closed"}</span>` : "", v1("outdoor") != null ? `<span class="thx">Outside ${this._thF(v1("outdoor"))}°</span>` : "", v1("floor") != null ? `<span class="thx">Floor ${this._thF(v1("floor"))}°</span>` : "", can("hc") ? `<button class="thx tb on" ${this._ktAct(t, "hc", g("hc") === 1 ? 0 : 1)}>${g("hc") === 0 ? "Cooling" : "Heating"}</button>` : g("hc") != null ? `<span class="thx">${g("hc") === 0 ? "Cooling mode" : "Heating mode"}</span>` : "", tb("lock", "Child lock"), tb("boost", "Boost")].filter(Boolean).join(""), thf = xs ? `<div class="thf">${xs}</div>` : "";
+    const v1 = (fn) => g(fn), xs = [g("window") === 1 ? '<span class="thx w">Window open</span>' : "", has("presence") && g("presence") != null ? `<span class="thx">${g("presence") === 1 ? "Occupied" : "Empty"}</span>` : "", v1("valve") != null ? `<span class="thx">Valve ${Math.round(v1("valve"))}%</span>` : "", ...[["vcmd", twoHC ? "Heating valve" : has("vcmd2") ? "Valve 1" : "Valve"], ["vcmd2", twoHC ? "Cooling valve" : "Valve 2"]].filter(([f]) => v1(f) != null).map(([f, n]) => `<span class="thx ${vo(f) ? "vo" : ""}">${n} ${vo(f) ? "open" : "closed"}</span>`), v1("outdoor") != null ? `<span class="thx">Outside ${this._thF(v1("outdoor"))}°</span>` : "", v1("floor") != null ? `<span class="thx">Floor ${this._thF(v1("floor"))}°</span>` : "", can("hc") ? `<button class="thx tb on" ${this._ktAct(t, "hc", g("hc") === 1 ? 0 : 1)}>${g("hc") === 0 ? "Cooling" : "Heating"}</button>` : g("hc") != null ? `<span class="thx">${g("hc") === 0 ? "Cooling mode" : "Heating mode"}</span>` : "", tb("lock", "Child lock"), tb("boost", "Boost")].filter(Boolean).join(""), thf = xs ? `<div class="thf">${xs}</div>` : "";
     const sp = [["sp_comfort", "Comfort", "comfort"], ["sp_standby", "Standby", "away"], ["sp_eco", "Economy", "eco"], ["sp_frost", "Frost protection", "frost"]].map(([fn, lb, nk]) => { const v = g(fn); return has(fn) && v != null ? stp(o.names[nk] || lb, fn, v, lim.mn, lim.mx, lim.st, "°") : ""; }).join(""), thsp = sp ? `<div class="thsp">${sp}</div>` : "";
     const rowB = (title, items) => `<div class="thg"><small>${E(title)}</small><div class="thr">${items.join("")}</div></div>`;
     let modes = "";

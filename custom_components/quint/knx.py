@@ -424,7 +424,7 @@ class QuintKnx:
         vc = (t.get("s") or {}).get(fn) or {}
         key = (t["id"], fn)
         cur = self.cache.get(vc["r"]) if is_ga(vc.get("r")) else None
-        known = (cur == 1) if cur is not None else self._vstate.get(key)
+        known = (cur > 0) if cur is not None else self._vstate.get(key)
         if known is want:
             self._vstate[key] = want
             return
