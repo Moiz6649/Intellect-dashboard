@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.119.0";
+const VER = "1.120.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -231,10 +231,33 @@ const VO_TYPES = {   /* the words that name a kind of device */
   media: ["tv", "television", "music", "speaker", "speakers", "media", "radio", "player"],
   switches: ["switch", "switches", "plug", "plugs", "socket", "sockets", "outlet", "outlets"],
   fans: ["fan", "fans", "ventilation", "extractor"],
+  locks: ["lock", "locks", "locked", "unlocked"],
+  doors: ["door", "doors", "window", "windows", "garage", "gate"],
 };
+const VO_UNIT = { second: 1, sec: 1, s: 1, minute: 60, min: 60, m: 60, hour: 3600, hr: 3600, h: 3600 };
+/* things that need no device: small talk, time, weather, timers. L = the sentence with only numbers turned to digits */
+function voMisc(L, ctx) {
+  const has = (re) => re.test(L);
+  if (/^(stop|cancel|never ?mind|forget it|quiet|be quiet|shut up|enough|thats all|nothing|no thanks?|no thank you)$/.test(L)) return { kind: "misc", mk: "stop" };
+  if (has(/\btimer\b/)) {
+    if (has(/\b(cancel|stop|delete|clear|remove|end)\b/)) return { kind: "misc", mk: "timercancel" };
+    if (has(/\b(how (much|long)|time left|left on|remaining)\b/)) return { kind: "misc", mk: "timerleft" };
+    let secs = 0, m; const t2 = L.replace(/\bhalf an? hour\b/g, "30 minutes").replace(/\ban? hour and a half\b/g, "90 minutes").replace(/\b(an?|one) (hour|minute|second)\b/g, "1 $2"), re = /(\d+(?:\.\d+)?)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/g;
+    while ((m = re.exec(t2))) secs += +m[1] * VO_UNIT[m[2].replace(/s$/, "")] || 0;
+    if (secs > 0) return { kind: "misc", mk: "timer", secs: Math.round(secs) };
+    return { kind: "none", say: "For how long? Say for example: set a timer for 5 minutes." };
+  }
+  if (/^(thank you|thanks|thank you so much|thanks a lot|cheers)( very much)?$/.test(L)) return { kind: "misc", mk: "thanks" };
+  if (/^(hello|hi|hey|hey there|hi there|hello there|are you there|you there|good (morning|afternoon|evening)|yo)$/.test(L) && !(ctx.scenes || []).some((x) => voName(x).length && voName(x).every((w) => L.split(" ").map(voStem).includes(w)))) return { kind: "misc", mk: "hello" };
+  if (has(/\b(what can you do|what do you do|help me|help|what can i say|how do you work)\b/) && L.split(" ").length < 8) return { kind: "misc", mk: "help" };
+  if (has(/\b(what time is it|what is the time|the time|time is it|current time)\b/) && !has(/\b(set|timer|alarm)\b/)) return { kind: "misc", mk: "time" };
+  if (has(/\b(what is (the )?(date|day)|what day is it|todays date|what is today|whats today|the date today|what is the date)\b/)) return { kind: "misc", mk: "date" };
+  if (has(/\b(weather|outside temperature|temperature outside|how (hot|cold|warm) is it( outside)?|is it (hot|cold|warm) outside)\b/) && !has(/\b(tomorrow|rain|forecast|week|later|tonight|will)\b/)) return { kind: "misc", mk: "weather" };
+  return null;
+}
 const VO_STOP = new Set(["the", "a", "an", "my", "our", "in", "on", "off", "of", "at", "to", "for", "and", "all", "every", "everything", "please", "it", "them", "that", "this", "those", "these", "here", "up", "down", "is", "are", "be", "by", "from", "with", "room", "rooms", "floor", "percent", "degrees", "degree", "set", "turn", "switch", "make", "put", "open", "close", "raise", "lower", "start", "stop", "dim", "brighten", "activate", "run", "scene", "mode"]);
 const voStem = (w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
-function voNorm(t) {
+function voNorm(t, lite) {
   t = String(t || "").toLowerCase().replace(/['’`]/g, "").replace(/%/g, " percent ").replace(/°/g, " degrees ").replace(/[^\p{L}\p{N}. ]+/gu, " ").replace(/\.(?!\d)/g, " ").replace(/(\d)\s*\.\s+/g, "$1 ");
   const w = t.split(/\s+/).filter(Boolean), o = [];
   for (let i = 0; i < w.length; i++) {
@@ -244,18 +267,23 @@ function voNorm(t) {
       o.push(String(n));
     } else o.push(w[i]);
   }
-  return o.join(" ").replace(/\b(hey|ok|okay) (quint|intellect)\b/g, " ").replace(/\b(quint|intellect)\b/g, " ")
+  const base = o.join(" ").replace(/\b(hey|ok|okay) (quint|kwint|quinn|intellect)\b/g, " ").replace(/\b(quint|kwint|quinn|intellect)\b/g, " ");
+  if (lite) return base.replace(/\s+/g, " ").trim();
+  return base
     .replace(/\b(please|kindly|just|now|for me|can you|could you|would you|will you|i want you to|i want to|i would like to|i d like to|i need you to|go ahead and|lets|let us|thanks|thank you)\b/g, " ").replace(/\s+/g, " ").trim();
 }
 /* ctx: { rooms: [{id,name}], targets: [{id,name,room,type,src}], scenes: [{key,name}], room: id of the room on screen, pending } */
 function voiceParse(text, ctx) {
+  const L = voNorm(text, true); if (!L) return { kind: "none" };
+  const misc = voMisc(L, ctx); if (misc) return misc;
   const s = voNorm(text); if (!s) return { kind: "none" };
+  const isQ = /^(?:(?:please|can you|could you|tell me|let me know|i want to know|do you know)\s+)*(is|are|was|were|which|what|whats|how|do|does|any|anything|check)\b/.test(L) || /\b(tell me|let me know|i want to know|do you know|check)\b.*\b(if|whether)\b/.test(L);
   const tok = s.split(" "), tset = new Set(tok.map(voStem)), has = (re) => re.test(s);
   const rooms = ctx.rooms || [], targets = ctx.targets || [];
   const typeOf = (w) => Object.keys(VO_TYPES).find((k) => VO_TYPES[k].includes(w));
   const typeWords = new Set([].concat(...Object.values(VO_TYPES)).map(voStem));
-  /* locks, doors, garage and alarms are never operated by voice */
-  if (has(/\b(unlock|lock|garage|gate|alarm|arm|disarm|siren|front door|back door)\b/) && !targets.some((t) => voName(t).every((x) => tset.has(x)) && voName(t).length > 1)) return { kind: "blocked", say: "For safety I do not operate locks, doors, the garage or the alarm by voice." };
+  /* locks, doors, garage and alarms are never operated by voice (asking about them is fine) */
+  if (!isQ && has(/\b(unlock|lock|locked|unlocked|garage|gate|alarm|arm|disarm|siren)\b/) && !targets.some((t) => voName(t).every((x) => tset.has(x)) && voName(t).length > 1)) return { kind: "blocked", say: "For safety I do not operate locks, doors, the garage or the alarm by voice." };
   const numM = /\b(\d{1,3}(?:\.\d)?)\b/.exec(s), num = numM ? +numM[1] : null;
   /* a scene */
   const scWord = has(/\b(scene|mode|activate|run|play|apply|trigger|launch|start|enable)\b/) || has(/\b(turn on|switch on)\b/), sc = (ctx.scenes || []).map((x) => ({ x, n: voName(x) })).filter((o) => o.n.length && o.n.every((w) => tset.has(w)));
@@ -265,7 +293,7 @@ function voiceParse(text, ctx) {
   const full = rooms.filter((r) => voName(r).length && voName(r).every((w) => tset.has(w)));
   const rms = full.length ? [full.sort((a, b) => voName(b).length - voName(a).length)[0]] : rooms.filter((r) => voName(r).length && tset.has(head(r)));
   const rm = rms[0], rmIds = new Set(rms.map((r) => r.id));
-  if (scBest && (scWord || has(/\bscene\b/)) && !(rm && scBest.n.length <= voName(rm).length && !has(/\bscene\b/) && targets.some((t) => rmIds.has(t.room) && voName(t).length && voName(t).every((w) => tset.has(w))))) return { kind: "scene", scene: scBest.x, say: "Scene " + scBest.x.name };
+  if (scBest && (scWord || has(/\bscene\b/) || tok.length === scBest.n.length) && !(rm && scBest.n.length <= voName(rm).length && !has(/\bscene\b/) && targets.some((t) => rmIds.has(t.room) && voName(t).length && voName(t).every((w) => tset.has(w))))) return { kind: "scene", scene: scBest.x, say: "Scene " + scBest.x.name };
   /* what to do */
   let act = null;
   if (has(/\boff\b/) || has(/\b(disable|deactivate|extinguish|kill)\b/)) act = "off";
@@ -286,19 +314,40 @@ function voiceParse(text, ctx) {
   /* a named device ("desk lamp", "island light") */
   const roomToks = (id) => { const r = rooms.find((z) => z.id === id); return r ? voName(r) : []; };
   const distinct = (t) => voName(t).filter((w) => !VO_STOP.has(w) && !typeWords.has(w) && !roomToks(t.room).includes(w) && !rooms.some((r) => voName(r).includes(w) && false));
-  let named = targets.map((t) => ({ t, d: distinct(t) })).filter((o) => o.d.length && o.d.every((w) => tset.has(w)));
+  const pool = isQ ? targets.concat(ctx.watch || []) : targets;
+  let named = pool.map((t) => ({ t, d: distinct(t) })).filter((o) => o.d.length && o.d.every((w) => tset.has(w)));
   if (types.length) named = named.filter((o) => types.includes(o.t.type));
   if (named.length) { const mx = Math.max(...named.map((o) => o.d.length)); named = named.filter((o) => o.d.length === mx); if (rm && named.some((o) => rmIds.has(o.t.room))) named = named.filter((o) => rmIds.has(o.t.room)); }
   /* a level (brightness, shade position) or a temperature */
   const pct = has(/\bpercent\b/) || has(/\b(to|at)\s+\d/) || /^\d+$/.test(tok[tok.length - 1] || "");
   const tempHit = (types.includes("climate") || named.some((o) => o.t.type === "climate")) && num != null && num >= 5 && num <= 35 && !has(/\bpercent\b/);
-  const mine = (ty) => (named.length ? named.map((o) => o.t) : targets).filter((t) => t.type === ty);
+  const secT = types.some((x) => x === "locks" || x === "doors");
+  if (!isQ) types = types.filter((x) => x !== "locks" && x !== "doors");
+  if (!isQ && secT && !types.length && !named.length && act) return { kind: "blocked", say: "For safety I do not operate locks, doors, the garage or the alarm by voice." };
   const pick = (ty) => {
     if (named.length) return named.map((o) => o.t).filter((t) => !ty || t.type === ty);
-    let L = targets.filter((t) => t.type === ty);
+    let L = pool.filter((t) => t.type === ty);
     if (rm) L = L.filter((t) => rmIds.has(t.room)); else if (!all && ctx.room) L = L.filter((t) => t.room === ctx.room);
     return L;
   };
+  /* a question about the home: is it on, which ones are on, how many, how warm */
+  if (isQ) {
+    const want = has(/\bunlocked\b/) ? "unlocked" : has(/\blocked\b/) ? "locked" : has(/\b(closed|shut)\b/) ? "closed" : has(/\bopen(ed)?\b/) ? "open" : has(/\boff\b/) ? "off" : has(/\b(on|running|playing|lit)\b/) ? "on" : null;
+    const scope = (LL) => { if (named.length) return LL; if (rm) return LL.filter((t) => rmIds.has(t.room)); if (!all && !has(/\b(which|any|anything|how many)\b/) && ctx.room) { const f = LL.filter((t) => t.room === ctx.room); if (f.length) return f; } return LL; };
+    const tempQ = has(/\b(temperature|warm|hot|cold|cool|degrees)\b/) && !has(/\b(set|make|turn|change)\b/);
+    if (tempQ) {
+      const TT = named.length ? named.map((o) => o.t).filter((t) => t.type === "climate" || t.type === "temp") : scope(pool.filter((t) => t.type === "climate" || t.type === "temp"));
+      return TT.length ? { kind: "query", qk: "temp", targets: TT, room: rm ? rm.id : "" } : { kind: "none", say: "I did not find a thermostat or temperature sensor" + (rm ? " in " + rm.name : "") + "." };
+    }
+    let qt = types.length ? types : named.length ? [...new Set(named.map((o) => o.t.type))] : [];
+    if (!qt.length && has(/\b(which|what|whats|anything|everything)\b/) && want) qt = want === "on" || want === "off" ? ["lights", "switches", "fans", "media"] : want === "open" || want === "closed" ? ["shades", "doors"] : ["locks"];
+    if (qt.length && (want || named.length || has(/\b(status|state)\b/))) {
+      const TT = named.length ? named.map((o) => o.t) : qt.flatMap((ty) => scope(pool.filter((t) => t.type === ty)));
+      const mode = has(/\bhow many\b/) ? "count" : has(/\b(which|what|whats)\b/) && !named.length ? "list" : has(/\b(any|anything)\b/) ? "any" : has(/\b(all|every|everything)\b/) && !named.length ? "all" : "state";
+      if (!TT.length) return { kind: "none", say: "I did not find any " + qt.join(" or ") + (rm ? " in " + rm.name : "") + "." };
+      return { kind: "query", qk: mode, want, types: qt, targets: TT, room: rm ? rm.id : "" };
+    }
+  }
   const roomName = (id) => (rooms.find((r) => r.id === id) || {}).name || "";
   const needRoom = !rm && !all && !named.length && !ctx.room;
   /* answering the question "which room?" */
@@ -348,7 +397,7 @@ function voiceParse(text, ctx) {
 function voName(x) { return String((x && x.name) || "").toLowerCase().replace(/['’`]/g, "").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean).map(voStem); }
 
 const CSS = `
-.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.vowk{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.vowk b{display:block;font-size:13px}.vowk small{display:block;font-size:11px;opacity:.7;margin-top:2px}.vow.wait{color:#ffd166!important}.vow.wait::after{background:#ffd166;box-shadow:0 0 6px #ffd166}.vow{color:#7dffb0!important}.vow::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.gb.vow{position:relative}.vost{font-size:11px;opacity:.75;margin:-6px 0 10px;overflow-wrap:anywhere}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
+.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.voorb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:98;display:flex;align-items:center;gap:14px;max-width:min(560px,92vw);min-width:200px;padding:12px 20px 12px 14px;border-radius:999px;background:rgba(12,18,34,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 40px rgba(0,0,0,.5);backdrop-filter:blur(14px);cursor:pointer;animation:voin .22s ease-out}.voorbo{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9fe8ff,#1f8fff 60%,#1451c9)}.voorbt{font-size:15px;line-height:1.3;min-width:0;overflow-wrap:anywhere;max-height:6.5em;overflow:hidden}.voorb.listening .voorbo{animation:vopulse2 1.1s infinite}.voorb.thinking .voorbo{background:conic-gradient(#5ec8ff,#7a5cff,#ff5ca8,#5ec8ff);animation:vospin 1s linear infinite}.voorb.speaking .voorbo{background:radial-gradient(circle at 35% 30%,#b8ffd6,#2fd08a 60%,#138a5a);animation:vowave .7s ease-in-out infinite alternate}@keyframes voin{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}@keyframes vopulse2{0%{box-shadow:0 0 0 0 rgba(47,160,255,.7)}100%{box-shadow:0 0 0 16px rgba(47,160,255,0)}}@keyframes vospin{to{transform:rotate(360deg)}}@keyframes vowave{from{transform:scale(.88)}to{transform:scale(1.12)}}.vowk{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.vowk b{display:block;font-size:13px}.vowk small{display:block;font-size:11px;opacity:.7;margin-top:2px}.vow.wait{color:#ffd166!important}.vow.wait::after{background:#ffd166;box-shadow:0 0 6px #ffd166}.vow{color:#7dffb0!important}.vow::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.gb.vow{position:relative}.vost{font-size:11px;opacity:.75;margin:-6px 0 10px;overflow-wrap:anywhere}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
 :host{display:block;--vh:100vh;height:var(--vh);overflow-y:auto;--ac:#e8c98f;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff6b6b;--mu:#9aa6bd;--tx:#eef1f6;--bd:rgba(255,255,255,.10);--cd:rgba(12,16,26,.55);--ta:.55;--tc:rgba(12,16,26,var(--ta));--tbd:rgba(255,255,255,calc(var(--ta) * .18));--serif:"Cormorant Garamond","Quint Serif",Georgia,"Times New Roman",serif;color:var(--tx);font-family:"Inter","Quint Sans",-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
 @supports (height:100dvh){:host{--vh:100dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1791,7 +1840,7 @@ class QuintDashboard extends HTMLElement {
     this._auf = () => { this._audioUnlock(); this._camSndGesture(); if (this._voWakeOn() && !this._voWk) this._voWakeTick(true); this._voPrime(); };
     this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
-    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._voWakeTick(); }, 1000);
+    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._voWakeTick(); this._voTimerTick(); this._voOrbTick(); }, 1000);
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
   disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._iv7); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
@@ -1882,7 +1931,7 @@ class QuintDashboard extends HTMLElement {
     c.order = { ...(c.order || {}), ...(o.order || {}) };
     ["name", "title", "bg", "pills"].forEach((k) => { if (o[k]) c[k] = o[k]; });
     if (typeof o.credit === "string") c.credit = o.credit;
-    if (o.voice && typeof o.voice === "object") c.voice = { on: o.voice.on !== false, speak: o.voice.speak !== false, ha: o.voice.ha !== false, lang: String(o.voice.lang || "").slice(0, 20), agent: String(o.voice.agent || "").slice(0, 60), word: String(o.voice.word || "").slice(0, 60) };
+    if (o.voice && typeof o.voice === "object") c.voice = { on: o.voice.on !== false, speak: o.voice.speak !== false, ha: o.voice.ha !== false, lang: String(o.voice.lang || "").slice(0, 20), chime: o.voice.chime !== false, follow: o.voice.follow !== false, short: o.voice.short === true, orb: o.voice.orb !== false, agent: String(o.voice.agent || "").slice(0, 60), word: String(o.voice.word || "").slice(0, 60) };
     if (o.snd && typeof o.snd === "object") c.snd = { cam: o.snd.cam !== false, tile: o.snd.tile === true };
     if (Array.isArray(o.hlist)) c.hlist = o.hlist.filter((x) => typeof x === "string");
     else if (o.hlay && Array.isArray(o.hlay.l) && Array.isArray(o.hlay.r)) c.hlist = [...o.hlay.l, ...o.hlay.r].filter((x) => typeof x === "string");
@@ -2139,7 +2188,7 @@ class QuintDashboard extends HTMLElement {
     else if (a === "flag" && ["noClock", "noScenes", "noWeather", "noRooms", "dflt", "lock", "noArrange", "noLook", "hideUnavail"].includes(v)) c[v] = !c[v];
     else if (a === "aiagents") { this._aiLoad(); return; }
     else if (a === "aitest") { this._aiTry(); return; }
-    else if (a === "adv") { const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), q = (c.quiet = c.quiet || {}); if (k === "home") c.homeAfter = [0, 1, 2, 5, 10, 30].includes(+x) ? +x : 0; else if (k === "qon") q.on = x === "1"; else if (k === "qfrom") q.from = +x; else if (k === "qto") q.to = +x; else if (k === "qcrit") q.crit = x === "1"; else if (k === "von" || k === "vspeak" || k === "vha") { const o = (c.voice = c.voice && typeof c.voice === "object" ? c.voice : {}); o[{ von: "on", vspeak: "speak", vha: "ha" }[k]] = x === "1"; } }
+    else if (a === "adv") { const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), q = (c.quiet = c.quiet || {}); if (k === "home") c.homeAfter = [0, 1, 2, 5, 10, 30].includes(+x) ? +x : 0; else if (k === "qon") q.on = x === "1"; else if (k === "qfrom") q.from = +x; else if (k === "qto") q.to = +x; else if (k === "qcrit") q.crit = x === "1"; else if (["von", "vspeak", "vha", "vchime", "vfollow", "vshort", "vorb"].includes(k)) { const o = (c.voice = c.voice && typeof c.voice === "object" ? c.voice : {}); o[{ von: "on", vspeak: "speak", vha: "ha", vchime: "chime", vfollow: "follow", vshort: "short", vorb: "orb" }[k]] = x === "1"; } }
     else if (a === "ah") { if (this._autoAct(v) === false) return; }
     else if (a === "h3d") {
       const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), o = (c.h3d = c.h3d || {}), d = H3D_DEF[k];
@@ -3646,6 +3695,7 @@ class QuintDashboard extends HTMLElement {
       this._c.thermo = { ...(this._c.thermo || {}), cond: m }; this._save(); this._last = null; this._draw(true); return;
     }
     if (adm && d.thl) { const th = (this._c.thermo = { ...(this._c.thermo || {}) }); th.names = { ...(th.names || {}), [d.thl]: t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 20) }; this._save(); this._draw(true); return; }
+    if (d.vovoice !== undefined) { try { if (t.value) localStorage.setItem("quint_vovoice", t.value); else localStorage.removeItem("quint_vovoice"); } catch (e) {} this._voAct("tspk", {}); return; }
     if (d.voword !== undefined) { const v = t.value.replace(/[^\p{L}\p{N} ,]+/gu, "").trim().slice(0, 60); try { if (v) localStorage.setItem("quint_voword", v); else localStorage.removeItem("quint_voword"); } catch (e) {} this._last = null; this._draw(true); this._toast(v ? "Wake word: " + v : "Wake word: back to the default"); return; }
     if (adm && d.vocfg) { const o = (this._c.voice = this._c.voice && typeof this._c.voice === "object" ? this._c.voice : {}); o[d.vocfg === "agent" ? "agent" : d.vocfg === "word" ? "word" : "lang"] = d.vocfg === "word" ? t.value.replace(/[^\p{L}\p{N} ,]+/gu, "").trim().slice(0, 60) : t.value.trim().replace(/[^A-Za-z0-9_.\-]/g, "").slice(0, 60); this._save(); return; }
     if (adm && d.svct) { this._c.svcTitle = this._c.svcTitle || {}; this._c.svcTitle[d.svct] = t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 24); this._save(); this._draw(true); return; }
@@ -4945,6 +4995,7 @@ class QuintDashboard extends HTMLElement {
           this._voWkEnd = Date.now(); this._voWkLast = "";
           for (let i = e.resultIndex; i < e.results.length; i++) {
             const tx = e.results[i][0].transcript; this._voHeard = tx; const el = this.shadowRoot.querySelector(".voheard"); if (el) el.textContent = '"' + tx + '"';
+            if (this._voOrbOn && this._voOrbSt === "listening" && Date.now() >= (this._voMute || 0)) { const ob = this.shadowRoot.querySelector(".voorbt"); if (ob) ob.textContent = tx; }
             if (e.results[i].isFinal) this._voHear(tx);
           }
         };
@@ -4975,11 +5026,13 @@ class QuintDashboard extends HTMLElement {
   /* a finished sentence from the always-on listener: act only after the wake word (or in the few seconds after the word alone) */
   _voHear(tx) {
     tx = String(tx || "").trim(); if (!tx || Date.now() < (this._voMute || 0)) return;
-    if (this._voAwait && Date.now() < this._voAwait) { this._voAwait = 0; return this._voSend(tx); }
+    if (this._voAwait && Date.now() < this._voAwait) { this._voAwait = 0; return this._voSend(tx, "wake"); }
     const end = this._voWakeMatch(tx); if (end < 0) return;
     const cmd = tx.slice(end).replace(/^[\s,.:;!?-]+/, "");
-    if (cmd) return this._voSend(cmd);
-    this._voAwait = Date.now() + 8000; this._voToast("Listening…"); if (this._voCfg().speak !== false) this._voSpeak("Yes?");
+    this._voChime("up");
+    if (cmd) return this._voSend(cmd, "wake");
+    this._voAwait = Date.now() + 8000; if (this._voCfg().orb !== false) this._voOrbShow("listening", "", 8000);
+    if (this._voCfg().chime === false && this._voCfg().speak !== false) this._voSpeak("Yes?");
   }
   _voToast(t) { if (!this._voOpen) this._toast(t); }
   _voStop() { try { if (this._voRec) { this._voRec.onend = null; this._voRec.abort(); } } catch (e) {} this._voRec = null; this._voLis = false; }
@@ -4997,30 +5050,157 @@ class QuintDashboard extends HTMLElement {
     });
     if (this._svOk("climate")) this._ktList().filter((t) => this._rmOk(t.room || "")).forEach((t) => targets.push({ id: t.id, name: t.name || "Thermostat", room: t.room || "", type: "climate", src: "kt" }));
     const scenes = this._scenes().map((s) => ({ key: s.key, name: s.nm }));
+    /* things Quint may only be asked about, never operate by voice: locks, doors and windows, temperature sensors */
+    const watch = [], SEC = ["door", "garage", "gate", "window", "damper", "shutter"];
+    Object.keys(S).forEach((id) => {
+      const d = id.split(".")[0], a = S[id].attributes || {}, dc = a.device_class; if (this._hid(id) || !this._rmOk(this._roomOf(id)) || S[id].state === "unavailable") return;
+      if (d === "lock" && this._svOk("security")) watch.push({ id, name: this._nm(id), room: this._roomOf(id) || "", type: "locks", src: "ha" });
+      else if (this._svOk("security") && ((d === "cover" && dc && !SHADE_DC.includes(dc)) || (d === "binary_sensor" && ["door", "garage_door", "window", "opening"].includes(dc)))) watch.push({ id, name: this._nm(id), room: this._roomOf(id) || "", type: "doors", src: "ha" });
+      else if (d === "sensor" && dc === "temperature") watch.push({ id, name: this._nm(id), room: this._roomOf(id) || "", type: "temp", src: "ha" });
+    });
     const v = this._v || {};
-    return { rooms, targets, scenes, room: v.p === "room" && v.room ? v.room : "", pending: this._voPend || null, last: this._voLast || null };
+    return { rooms, targets, watch, scenes, room: v.p === "room" && v.room ? v.room : "", pending: this._voPend || null, last: this._voLast || null };
   }
-  async _voSend(text) {
+  async _voSend(text, src) {
     text = String(text || "").trim(); if (!text || !this._h) return;
-    const item = { q: text, a: "", ok: true, busy: true }; this._voHist = [...(this._voHist || []), item].slice(-6);
-    this._voText = ""; this._voLive = ""; this._last = null; this._draw(true);
+    const wake = src === "wake", item = { q: text, a: "", ok: true, busy: true }; this._voHist = [...(this._voHist || []), item].slice(-6);
+    this._voText = ""; this._voLive = ""; if (wake && this._voCfg().orb !== false) this._voOrbShow("thinking", text); else { this._last = null; this._draw(true); }
     let r;
     try { r = await this._voRun(text); } catch (e) { r = { say: "That did not work: " + this._err(e, "error"), ok: false }; }
-    item.busy = false; item.a = r.say || "Done"; item.ok = r.ok !== false;
-    if (this._voPend && this._voWakeOn()) this._voAwait = Date.now() + 10000;
-    this._voToast(item.a);
+    item.busy = false; item.a = r.say || (r.stop ? "OK" : "Done"); item.ok = r.ok !== false;
+    if (!wake) this._voToast(item.a);
     this._last = null; this._draw(true);
-    if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say, r.lang);
+    if (wake) this._voReply(r, true); else if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say, r.lang);
     setTimeout(() => { try { const b = this.shadowRoot.querySelector(".vohist"); if (b) b.scrollTop = b.scrollHeight; } catch (e) {} }, 30);
+  }
+  /* ---------- questions about the home, time, weather and timers ---------- */
+  _voState(t) {
+    const S = this._h.states;
+    if (t.src === "kd") {
+      const d = this._kdList().find((x) => x.id === t.id); if (!d) return null;
+      if (t.type === "shades") { const p = this._kdVal(d, "pos"); if (p == null) return null; const o = Math.max(0, Math.min(100, 100 - p)); return { on: o > 5, a: o >= 95 ? "open" : o <= 5 ? "closed" : "open " + Math.round(o) + " percent" }; }
+      let v = this._kdVal(d, "sw"); if (v == null) v = this._kdVal(d, "dim"); if (v == null) return null; return { on: !!+v, a: +v ? "on" : "off" };
+    }
+    if (t.src === "kt") {
+      const k = this._ktList().find((x) => x.id === t.id); if (!k) return null; const on = this._ktVal(k, "onoff");
+      return { on: on == null ? true : !!+on, a: on != null && !+on ? "off" : "on", cur: this._ktVal(k, "temp"), tg: this._ktVal(k, "target") };
+    }
+    const e = S[t.id]; if (!e) return null; const st = e.state, a = e.attributes || {};
+    if (st === "unavailable") return { on: null, a: "not responding" };
+    if (t.type === "shades") { const p = a.current_position, o = st === "open" || st === "opening" || (p != null && p > 0); return { on: o, a: p != null && p > 0 && p < 100 ? "open " + Math.round(p) + " percent" : o ? "open" : "closed" }; }
+    if (t.type === "climate") return { on: st !== "off", a: st === "off" ? "off" : st, cur: a.current_temperature, tg: a.temperature };
+    if (t.type === "media") return { on: ["playing", "paused", "on", "buffering", "idle"].includes(st) && st !== "idle", a: ["off", "standby", "idle"].includes(st) ? "off" : st };
+    if (t.type === "locks") return { on: st === "locked", a: st };
+    if (t.type === "doors") { const o = ["open", "on", "opening"].includes(st); return { on: o, a: o ? "open" : "closed" }; }
+    if (t.type === "temp") return { cur: parseFloat(st) };
+    return { on: st === "on", a: st === "on" ? "on" : "off" };
+  }
+  _voQuery(p) {
+    const NM = { lights: ["light", "lights"], shades: ["shade", "shades"], climate: ["thermostat", "thermostats"], media: ["media player", "media players"], switches: ["switch", "switches"], fans: ["fan", "fans"], locks: ["lock", "locks"], doors: ["door or window", "doors and windows"], temp: ["sensor", "sensors"] };
+    const WANT = { on: [true, "on"], off: [false, "off"], open: [true, "open"], closed: [false, "closed"], locked: [true, "locked"], unlocked: [false, "unlocked"] };
+    const rn = (id) => (this._rooms().find((r) => r.id === id) || {}).name || "", T = p.targets || [], num = (x) => (Math.round(+x * 10) / 10).toString(), the = (n) => "the " + String(n).replace(/^the\s+/i, "");
+    const rows = T.map((t) => ({ t, st: this._voState(t) })).filter((o) => o.st);
+    if (!rows.length) return { say: "I could not read that right now.", ok: false };
+    if (p.qk === "temp") {
+      const by = {}; rows.forEach((o) => { const k = o.t.room || o.t.id; (by[k] = by[k] || []).push(o); });
+      const out = Object.keys(by).map((k) => {
+        const L = by[k], cur = L.map((o) => o.st.cur).find((v) => v != null && Number.isFinite(+v)), tg = L.map((o) => o.st.tg).find((v) => v != null && Number.isFinite(+v)), place = L[0].t.room ? "in " + the(rn(L[0].t.room)) : "at " + the(L[0].t.name);
+        if (cur == null) return tg != null ? "The thermostat " + place + " is set to " + num(tg) + " degrees" : "";
+        return "It is " + num(cur) + " degrees " + place + (tg != null ? " and the thermostat is set to " + num(tg) : "");
+      }).filter(Boolean);
+      return out.length ? { say: out.slice(0, 4).join(". ") + "." } : { say: "I could not read the temperature.", ok: false };
+    }
+    const want = p.want ? WANT[p.want] : null, isOn = (o) => (want ? o.st.on === want[0] : o.st.on === true), wword = want ? want[1] : null;
+    if (p.qk === "state" && rows.length === 1) {
+      const o = rows[0], nm = the(o.t.name), a = o.st.a;
+      if (want) { const yes = o.st.on === want[0]; return { say: (yes ? "Yes, " : "No, ") + nm + " is " + (yes ? want[1] : a) + "." }; }
+      return { say: nm.charAt(0).toUpperCase() + nm.slice(1) + " is " + a + "." };
+    }
+    const types = [...new Set(rows.map((o) => o.t.type))], where = p.room ? " in " + the(rn(p.room)) : "", dw = { shades: "open", doors: "open", locks: "locked" };
+    const out = types.map((ty) => {
+      const L = rows.filter((o) => o.t.type === ty), n = L.filter(isOn).length, c = L.length, word = wword || dw[ty] || "on", nm = NM[ty][c === 1 ? 0 : 1];
+      const names = (A) => { const x = A.map((o) => o.t.name); return x.length > 1 ? x.slice(0, -1).join(", ") + " and " + x[x.length - 1] : x[0] || ""; };
+      if (p.qk === "count") return (n ? n : "No") + " " + NM[ty][n === 1 ? 0 : 1] + (n === 1 ? " is " : " are ") + word + where;
+      if (p.qk === "list") return n ? "The " + NM[ty][1] + " that are " + word + where + (n > 6 ? ": " + n + " of " + c : ": " + names(L.filter(isOn))) : "No " + NM[ty][1] + " are " + word + where;
+      if (p.qk === "any") return n ? "Yes, " + n + " of " + c + " " + NM[ty][1] + (n === 1 ? " is " : " are ") + word + where : "No, no " + NM[ty][1] + " are " + word + where;
+      if (p.qk === "all") return n === c ? "Yes, all " + c + " " + NM[ty][1] + (c === 1 ? " is " : " are ") + word + where : "No, " + n + " of " + c + " " + NM[ty][1] + (n === 1 ? " is " : " are ") + word + where;
+      return n + " of " + c + " " + nm + (n === 1 ? " is " : " are ") + word + where;
+    });
+    if (p.qk === "list" && out.every((x) => /^No /.test(x))) return { say: types.length > 1 ? "Nothing is " + (wword || "on") + where + "." : out[0] + "." };
+    return { say: out.map((x) => x.replace(/\.$/, "")).join(". ") + "." };
+  }
+  _voTmLoad() { if (!this._voTm) { try { this._voTm = JSON.parse(localStorage.getItem("quint_votimers") || "[]").filter((x) => x && x.end > Date.now() - 600000); } catch (e) { this._voTm = []; } } return this._voTm; }
+  _voTmSave() { try { localStorage.setItem("quint_votimers", JSON.stringify(this._voTm || [])); } catch (e) {} }
+  _voDur(sec) { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60, p = []; if (h) p.push(h + (h === 1 ? " hour" : " hours")); if (m) p.push(m + (m === 1 ? " minute" : " minutes")); if (x && !h) p.push(x + (x === 1 ? " second" : " seconds")); return p.join(" and ") || "0 seconds"; }
+  _voTimerTick() {
+    const L = this._voTmLoad(); if (!L.length) return;
+    const now = Date.now(), due = L.filter((x) => x.end <= now); if (!due.length) return;
+    this._voTm = L.filter((x) => x.end > now); this._voTmSave();
+    due.forEach((x) => { const say = "Your " + this._voDur(x.secs) + " timer is done."; this._voChime("down"); this._voToast(say); this._voOrbShow("speaking", say); this._voReply({ say }, true, true); setTimeout(() => this._voChime("down"), 900); });
+  }
+  _voMisc(p) {
+    const o = this._voCfg();
+    if (p.mk === "stop") { try { speechSynthesis.cancel(); } catch (e) {} this._voAwait = 0; return { say: "", stop: true }; }
+    if (p.mk === "hello") return { say: "Hello! How can I help?" };
+    if (p.mk === "thanks") return { say: "You're welcome." };
+    if (p.mk === "help") return { say: "I can turn lights, shades, thermostats and scenes on and off, set the temperature and brightness, tell you what is on, whether a door is locked, the temperature, the time and the weather, and set timers. Start with the wake word." };
+    if (p.mk === "time") return { say: "It is " + new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) + "." };
+    if (p.mk === "date") return { say: "Today is " + new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) + "." };
+    if (p.mk === "timer") { const L = this._voTmLoad(); L.push({ id: Date.now(), end: Date.now() + p.secs * 1000, secs: p.secs }); this._voTmSave(); return { say: "OK, a " + this._voDur(p.secs) + " timer, starting now." }; }
+    if (p.mk === "timercancel") { const n = this._voTmLoad().length; this._voTm = []; this._voTmSave(); return { say: n ? "OK, " + (n > 1 ? "all timers are" : "the timer is") + " cancelled." : "There is no timer running." }; }
+    if (p.mk === "timerleft") { const L = this._voTmLoad(); if (!L.length) return { say: "There is no timer running." }; return { say: L.map((x) => this._voDur((x.end - Date.now()) / 1000) + " left on the " + this._voDur(x.secs) + " timer").join(". ").replace(/^./, (c) => c.toUpperCase()) + "." }; }
+    if (p.mk === "weather") {
+      const S = this._h.states, id = Object.keys(S).find((i) => i.startsWith("weather.") && !(this._c.hide || []).includes(i)); if (!id) return { fallback: true };
+      const e = S[id], a = e.attributes || {}, MAP = { "clear-night": "clear", partlycloudy: "partly cloudy", sunny: "sunny", cloudy: "cloudy", rainy: "rainy", pouring: "pouring rain", snowy: "snowy", "snowy-rainy": "snowy and rainy", fog: "foggy", windy: "windy", "windy-variant": "windy", lightning: "stormy", "lightning-rainy": "stormy with rain", hail: "hailing", exceptional: "unusual" };
+      const cond = MAP[e.state] || String(e.state).replace(/[-_]/g, " "), t = a.temperature;
+      return { say: "It is " + cond + (t != null && Number.isFinite(+t) ? " and " + Math.round(+t) + " degrees" : "") + " outside." };
+    }
+    return { say: "", ok: false };
+  }
+  /* ---------- the bubble at the bottom (Listening, Thinking, Speaking) and the sounds ---------- */
+  _voOrbShow(st, tx, ms) {
+    this._voOrbOn = true; this._voOrbSt = st; if (tx !== undefined) this._voOrbTx = tx; this._voOrbEnd = ms ? Date.now() + ms : 0; clearTimeout(this._voOrbH);
+    this._last = null; this._draw(true);
+  }
+  _voOrbHide(delay) {
+    clearTimeout(this._voOrbH);
+    const go = () => { this._voOrbOn = false; this._voOrbEnd = 0; this._last = null; this._draw(true); };
+    if (delay) this._voOrbH = setTimeout(go, delay); else go();
+  }
+  _voOrbTick() { if (this._voOrbOn && this._voOrbEnd && Date.now() > this._voOrbEnd && this._voOrbSt === "listening") this._voOrbHide(0); }
+  _voOrb() {
+    if (!this._voOrbOn || this._voOpen) return "";
+    const st = this._voOrbSt || "listening", lab = { listening: "Listening…", thinking: "Thinking…", speaking: "" }[st] || "";
+    return `<div class="voorb ${st}" data-vo="orbx" title="Tap to close"><i class="voorbo"></i><div class="voorbt">${this._esc(this._voOrbTx || lab)}</div></div>`;
+  }
+  _voChime(k) {
+    if (this._voCfg().chime === false) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      const c = (this._voAc = this._voAc || new AC()); if (c.state === "suspended") c.resume();
+      const t0 = c.currentTime, f = k === "up" ? [660, 990] : [990, 520];
+      f.forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(), t = t0 + i * 0.11; o.type = "sine"; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.17); });
+      this._voMute = Math.max(this._voMute || 0, Date.now() + 500);
+    } catch (e) {}
+  }
+  /* what happens with an answer: shown, spoken, and (after the wake word) Quint keeps listening for a follow-up for a few seconds, like Alexa */
+  _voReply(r, wake, timer) {
+    const o = this._voCfg(), say = r.say || "";
+    if (r.stop) { this._voOrbHide(0); return; }
+    const orb = (wake || timer) && o.orb !== false, follow = wake && !timer && this._voWakeOn() && (o.follow !== false || !!this._voPend) && !r.noFollow;
+    if (orb && say) this._voOrbShow("speaking", say);
+    let fin = false;
+    const done = () => { if (fin) return; fin = true; if (follow) { this._voAwait = Date.now() + 7000; if (orb) this._voOrbShow("listening", "", 7000); } else if (orb) this._voOrbHide(timer ? 5000 : 1200); };
+    if (o.speak !== false && say) { this._voSpeak(say, r.lang, done); setTimeout(done, 3000 + 90 * say.length); } else setTimeout(done, orb && say ? 2500 : 0);
   }
   _voPrime() {   /* browsers only allow speech after a tap on the page: one silent word at the first tap unlocks it for the answers that come later */
     if (this._voPrimed || !window.speechSynthesis) return; this._voPrimed = true;
     try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
   }
   _voBeep() { try { this._audioUnlock(); this._beep(false); } catch (e) {} }   /* the browser refused to speak: at least a sound tells that the command was done */
-  _voSpeak(t, lang) {
+  _voSpeak(t, lang, cb) {
     try {
-      const ss = window.speechSynthesis; if (!ss) { this._voSpkErr = "this browser cannot speak"; return; }
+      const ss = window.speechSynthesis; if (!ss) { this._voSpkErr = "this browser cannot speak"; if (cb) setTimeout(cb, 600); return; }
       const txt = String(t), L = lang || "en-US";
       this._voMute = Date.now() + 1200 + 70 * txt.length;   /* the listener ignores what it hears while Quint talks */
       this._voWakeStop(); this._voWkNext = Date.now() + 1500 + 80 * txt.length;   /* and an open microphone silences the speaker on some phones: it is closed while Quint talks and opens again afterwards */
@@ -5028,12 +5208,14 @@ class QuintDashboard extends HTMLElement {
       setTimeout(() => {   /* speak right after cancel is dropped by some browsers: wait a moment */
         try {
           const u = new SpeechSynthesisUtterance(txt), V = ss.getVoices ? ss.getVoices() : [], lo = L.toLowerCase().replace("_", "-"), nz = (x) => String(x.lang || "").toLowerCase().replace("_", "-");
-          const v = V.find((x) => nz(x) === lo) || V.find((x) => nz(x).split("-")[0] === lo.split("-")[0]);
+          let pref = "", rate = 1; try { pref = localStorage.getItem("quint_vovoice") || ""; rate = +localStorage.getItem("quint_vorate") || 1; } catch (e) {}
+          const v = (pref && V.find((x) => x.name === pref)) || V.find((x) => nz(x) === lo) || V.find((x) => nz(x).split("-")[0] === lo.split("-")[0]);
+          u.rate = Math.max(0.6, Math.min(1.6, rate));
           u.lang = v ? v.lang : L; if (v) u.voice = v;
           this._voSpkVoice = v ? v.name + " (" + v.lang + ")" : V.length ? "no voice for " + L + ", the default one" : "no voices installed";
           u.onstart = () => { this._voSpkOk = Date.now(); this._voSpkErr = ""; };
-          u.onend = () => { this._voMute = Date.now() + 900; this._voWkNext = Date.now() + 500; };
-          u.onerror = (e) => { this._voSpkErr = (e && e.error) || "error"; this._voMute = Date.now() + 900; this._voWkNext = Date.now() + 500; if (this._voSpkErr === "not-allowed") this._voBeep(); };
+          u.onend = () => { this._voMute = Date.now() + 900; this._voWkNext = Date.now() + 500; if (cb) cb(); };
+          u.onerror = (e) => { this._voSpkErr = (e && e.error) || "error"; this._voMute = Date.now() + 900; this._voWkNext = Date.now() + 500; if (this._voSpkErr === "not-allowed") this._voBeep(); if (cb) cb(); };
           if (ss.resume) ss.resume(); ss.speak(u);
         } catch (e) { this._voSpkErr = String((e && e.message) || e); }
       }, 80);
@@ -5049,12 +5231,16 @@ class QuintDashboard extends HTMLElement {
       if (this._voHa()) return this._voAsk(text);
       return { say: "I did not understand that. Try for example: turn off the kitchen lights.", ok: false };
     }
+    if (p.kind === "misc") { const r = this._voMisc(p); if (r.fallback) return this._voHa() ? this._voAsk(text) : { say: "I have no weather information here.", ok: false }; return r; }
+    if (p.kind === "query") return this._voQuery(p);
     if (p.kind === "scene") {
       const sc = this._scenes().find((s) => s.key === p.scene.key); if (!sc) return { say: "I did not find that scene.", ok: false };
       if (sc.mine) this._applyScene(sc.mine); else await this._h.callService("scene", "turn_on", { entity_id: sc.ha });
       return { say: "Scene " + sc.nm + " is on." };
     }
-    return this._voExec(p);
+    const r = await this._voExec(p);
+    if (this._voCfg().short && r.ok !== false) r.say = "OK.";   /* like Alexa: just "OK" */
+    return r;
   }
   /* what Home Assistant's own assistant (or an AI agent set up there) answers when Quint does not know the command */
   async _voAsk(text) {
@@ -5152,6 +5338,8 @@ class QuintDashboard extends HTMLElement {
     if (a === "close") { this._voClose(); return this._draw(true); }
     if (a === "send") { const i = this.shadowRoot.querySelector("[data-voin]"), t = (i && i.value) || this._voText || ""; if (i) i.value = ""; return this._voSend(t); }
     if (a === "chip") return this._voSend(d.vt || "");
+    if (a === "orbx") { try { speechSynthesis.cancel(); } catch (e) {} this._voAwait = 0; this._voOrbHide(0); return; }
+    if (a.startsWith("rate|")) { try { localStorage.setItem("quint_vorate", a.slice(5)); } catch (e) {} this._voAct("tspk", {}); this._last = null; this._draw(true); return; }
     if (a === "tspk") { this._voSpkErr = ""; this._voSpeak("Hello, this is Quint. If you can hear me, the speaker works.", this._voCfg().lang); this._toast("Speaking…"); setTimeout(() => { this._last = null; this._draw(true); }, 2500); return; }
     if (a === "tmic") { this._voTestRes = "Listening… say something"; this._voTestOnly = true; this._voAct("mic", {}); return; }
     if (a === "tperm") { this._voPermQ(true); return; }
@@ -5172,6 +5360,13 @@ class QuintDashboard extends HTMLElement {
       try { r.start(); } catch (e) { this._voLis = false; this._voRec = null; this._voErr = "Could not start the microphone. Type the command instead."; }
       this._last = null; this._draw(true); return;
     }
+  }
+  _voVoiceRows(row, E) {
+    const ss = window.speechSynthesis, V = ss && ss.getVoices ? ss.getVoices() : []; let pref = "", rate = 1; try { pref = localStorage.getItem("quint_vovoice") || ""; rate = +localStorage.getItem("quint_vorate") || 1; } catch (e) {}
+    if (ss && !this._voVc && ss.addEventListener) { this._voVc = 1; ss.addEventListener("voiceschanged", () => { if ((this._v || {}).tab === "ai") { this._last = null; this._draw(true); } }); }
+    const sel = V.length ? `<select data-vovoice="1" style="width:220px"><option value="">Automatic</option>${V.map((v) => `<option value="${E(v.name)}" ${pref === v.name ? "selected" : ""}>${E(v.name + " (" + v.lang + ")")}</option>`).join("")}</select>` : "no voices found on this device";
+    return row("Voice on this device", "the voice that speaks the answers. Every device has its own list. Pick the most natural one", sel) +
+      row("Speaking speed", "on this device", `<div class="seg sm">${[[0.85, "Slow"], [1, "Normal"], [1.15, "Fast"]].map(([v, n]) => `<button class="${Math.abs(rate - v) < 0.05 ? "on" : ""}" data-vo="rate|${v}">${n}</button>`).join("")}</div>`);
   }
   _voPermQ(force) {
     if (!force && this._voPerm) return; this._voPerm = "checking";
@@ -5199,9 +5394,9 @@ class QuintDashboard extends HTMLElement {
   _voSheet() {
     if (!this._voOpen) return "";
     const E = (x) => this._esc(x), SR = !!this._voSR(), H = this._voHist || [], lis = !!this._voLis, o = this._voCfg();
-    const ex = ["Turn off the kitchen lights", "Close all shades", "Set the living room to 22 degrees", "Dim the bedroom lights to 30 percent", "Make the bedroom warmer"];
+    const ex = ["Turn off the kitchen lights", "Which lights are on?", "What time is it?", "Set a timer for 5 minutes", "Close all shades", "Make the bedroom warmer"];
     const sc = this._scenes().slice(0, 2).map((s) => "Activate " + s.nm);
-    const chips = [...ex.slice(0, 3), ...sc].map((t) => `<button class="vochip" data-vo="chip" data-vt="${E(t)}">${E(t)}</button>`).join("");
+    const chips = [...ex.slice(0, 4), ...sc].map((t) => `<button class="vochip" data-vo="chip" data-vt="${E(t)}">${E(t)}</button>`).join("");
     return `<div class="ov" data-voov="bg"><div class="dlg vodlg"><div class="shd"><span>Voice assistant</span><button class="ib2" data-vo="close" title="Close">✕</button></div>
       <div class="vohist">${H.length ? H.map((h) => `<div class="voq">${E(h.q)}</div><div class="voa ${h.ok ? "" : "bad"}">${h.busy ? "…" : E(h.a)}</div>`).join("") : `<div class="vohelp">Say or type what you want, for example:</div><div class="vochips">${chips}</div>`}</div>
       ${this._voErr ? `<div class="voerr">${E(this._voErr)}</div>` : ""}
@@ -6839,7 +7034,15 @@ class QuintDashboard extends HTMLElement {
           row("Voice assistant", "show the microphone button for everyone", tg(on, `data-s="adv|von|${on ? 0 : 1}"`)) +
           (on ? row("Speak the answers", "read the answer aloud", tg(vo.speak !== false, `data-s="adv|vspeak|${vo.speak !== false ? 0 : 1}"`)) +
             row("Language", "what you speak, for example en-US. Empty uses English. The built-in commands are English; another language only works for the assistant of Home Assistant", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) : "")) +
-        (on ? sec("Wake word", "say it before a command, for example: " + wk[0] + ", turn off the lights",
+        (on ? sec("Like Alexa", "what happens around a command",
+          row("Show the bubble", "a bubble at the bottom shows Listening, Thinking and the answer after the wake word", tg(vo.orb !== false, `data-s="adv|vorb|${vo.orb !== false ? 0 : 1}"`)) +
+          row("Wake sound", "a short chime when it hears the wake word", tg(vo.chime !== false, `data-s="adv|vchime|${vo.chime !== false ? 0 : 1}"`)) +
+          row("Keep listening after an answer", "for 7 seconds you can say the next command without the wake word", tg(vo.follow !== false, `data-s="adv|vfollow|${vo.follow !== false ? 0 : 1}"`)) +
+          row("Short confirmations", "after an action only say OK instead of a whole sentence", tg(!!vo.short, `data-s="adv|vshort|${vo.short ? 0 : 1}"`)) +
+          this._voVoiceRows(row, E)) +
+        sec("What you can say", "after the wake word, for example: " + wk[0],
+          ["Turn off the kitchen lights · Close all the shades · Dim the bedroom lights to 30 percent", "Set the living room to 22 degrees · Make the bedroom warmer", "Activate Movie Night (any scene by its name)", "Is the kitchen light on? · Which lights are on? · How many lights are on?", "What is the temperature in the bedroom? · Is the front door locked?", "What time is it? · What is the weather? · Set a timer for 10 minutes", "Anything else goes to the assistant of Home Assistant (admins), for example questions an AI agent can answer"].map((x) => `<div class="lbl" style="padding:3px 4px 5px">${E(x)}</div>`).join("")) +
+        sec("Wake word", "say it before a command, for example: " + wk[0] + ", turn off the lights",
           row("Wake words for everyone", "the default. One or more words, separated by commas, for example: quint, intellect, jarvis. A distinctive word works best, speech recognition may mishear short ones", `<input type="text" data-vocfg="word" value="${E(vo.word || "")}" placeholder="quint, intellect" style="width:200px">`) +
           row("Wake word on this device", "only for this device; empty uses the words above. Everybody can set it in the voice window too", `<input type="text" data-voword="1" value="${E(this._voMyWord())}" placeholder="same as above" style="width:200px" autocomplete="off" autocapitalize="off">`) +
           row("Listen on this device", SR ? "always listening while this panel is open and in front (Chrome and Edge)" : "this browser or app has no speech recognition, so the wake word is not available here", SR ? tg(this._voWakeOn(), 'data-vo="wake"') : "") +
@@ -7213,7 +7416,7 @@ class QuintDashboard extends HTMLElement {
     const cr = this._credit(), adm = this._admin();
     const sy = this.scrollTop;
     const vk = JSON.stringify(V), changed = this._vk !== vk;
-    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
+    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._voOrb()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
     if (html === this._last) { Object.values(this._lvc || {}).forEach((e) => (e.hass = this._h)); Object.values(this._h3el || {}).forEach((e) => (e.hass = this._h)); if (this._h3panel) this._h3panel.hass = this._h; if (this._h3dNeedsFit()) this._mountLv(); return; }
     this._last = html; this._vk = vk;
     const tpl = document.createElement("template");
