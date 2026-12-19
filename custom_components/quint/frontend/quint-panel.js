@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.120.0";
+const VER = "1.121.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1840,10 +1840,11 @@ class QuintDashboard extends HTMLElement {
     this._auf = () => { this._audioUnlock(); this._camSndGesture(); if (this._voWakeOn() && !this._voWk) this._voWakeTick(true); this._voPrime(); };
     this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
-    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._voWakeTick(); this._voTimerTick(); this._voOrbTick(); }, 1000);
+    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); }, 1000);
+    this._ivV = setInterval(() => { try { this._voWakeTick(); } catch (e) {} try { this._voTimerTick(); } catch (e) {} try { this._voOrbTick(); } catch (e) {} }, 500);   /* the voice assistant has its own clock: a fault in another tick can never stop the listener */
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
-  disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._iv7); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
+  disconnectedCallback() { clearInterval(this._ivV); this._voWakeStop(); this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._iv7); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
   set panel(p) { this._title = (p && p.config && p.config.title) || "Quint"; this._neon = (p && p.config && p.config.neon) || this._neon || null; }
   set narrow(n) { if (n === this._narrow) return; this._narrow = n; this._draw(true); }
   set route(r) {}
@@ -4985,14 +4986,16 @@ class QuintDashboard extends HTMLElement {
   _voWakeStop() { try { if (this._voWk) { this._voWk.onend = null; this._voWk.onerror = null; this._voWk.abort(); } } catch (e) {} this._voWk = null; }
   _voWakeRun() { return !!this._voWk || Date.now() - (this._voWkEnd || 0) < 3000; }
   _voWakeTick(force) {
-    const run = this._voWakeOn() && this._voOn() && !!this._voSR() && !!this._h && !document.hidden && !this._voLis && !this._voWakeErr;
+    const run = this._voWakeOn() && this._voOn() && !!this._voSR() && !!this._h && !document.hidden && !this._voLis;
+    /* it never gives up: whatever ends or fails, it is started again (a slow retry when something is really wrong) */
     if (!run) { if (this._voWk) this._voWakeStop(); }
-    else if (!this._voWk && (force || Date.now() >= (this._voWkNext || 0))) {
-      const SR = this._voSR(); let r;
-      try { r = new SR(); r.lang = this._voLang(); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; } catch (e) { this._voWakeErr = "Could not start the microphone."; r = null; }
+    else if (!this._voWk && (force || Date.now() >= (this._voWkNext || 0) || Date.now() - (this._voWkAt || 0) > 8000)) {
+      const SR = this._voSR(); let r; this._voWkAt = Date.now();
+      try { r = new SR(); r.lang = this._voLang(); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; } catch (e) { this._voWkLast = "could not create the listener: " + ((e && e.message) || e); this._voWkNext = Date.now() + 4000; r = null; }
       if (r) {
+        r.onstart = () => { this._voWakeErr = ""; this._voWkFail = 0; };
         r.onresult = (e) => {
-          this._voWkEnd = Date.now(); this._voWkLast = "";
+          this._voWkEnd = Date.now(); this._voWkLast = ""; this._voWakeErr = ""; this._voWkFail = 0;
           for (let i = e.resultIndex; i < e.results.length; i++) {
             const tx = e.results[i][0].transcript; this._voHeard = tx; const el = this.shadowRoot.querySelector(".voheard"); if (el) el.textContent = '"' + tx + '"';
             if (this._voOrbOn && this._voOrbSt === "listening" && Date.now() >= (this._voMute || 0)) { const ob = this.shadowRoot.querySelector(".voorbt"); if (ob) ob.textContent = tx; }
@@ -5000,12 +5003,12 @@ class QuintDashboard extends HTMLElement {
           }
         };
         r.onerror = (e) => {
-          if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is not allowed, so the wake word is off. Allow the microphone for this site (it needs https) and switch it on again."; try { localStorage.removeItem("quint_vowake"); } catch (x) {} this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
+          if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is blocked. Allow it for this site (it needs https), or tap the page once. Quint keeps trying."; this._voWkFail = (this._voWkFail || 0) + 1; this._voWkNext = Date.now() + Math.min(15000, 2000 * this._voWkFail); this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
           else if (e.error !== "no-speech" && e.error !== "aborted") this._voWkLast = e.error === "network" ? "network: the browser could not reach its speech service" : e.error === "audio-capture" ? "audio-capture: no microphone found" : e.error === "language-not-supported" ? "language-not-supported: change the language in Settings" : e.error;
         };
-        r.onend = () => { this._voWk = null; this._voWkEnd = Date.now(); this._voWkNext = Date.now() + 700; };
-        this._voWk = r; this._voWkNext = Date.now() + 700; this._voWkEnd = Date.now();
-        try { r.start(); } catch (e) { this._voWk = null; this._voWkNext = Date.now() + 5000; this._voWkLast = "could not start: " + ((e && e.message) || e); }
+        r.onend = () => { this._voWk = null; this._voWkEnd = Date.now(); if (!(this._voWkNext > Date.now())) this._voWkNext = Date.now() + 250; };   /* the browser ends a session now and then: the next one starts a moment later */
+        this._voWk = r; this._voWkNext = Date.now() + 250; this._voWkEnd = Date.now();
+        try { r.start(); } catch (e) { this._voWk = null; this._voWkNext = Date.now() + 3000; this._voWkLast = "could not start: " + ((e && e.message) || e); }
       }
     }
     const st = this._voWakeOn() && this._voWakeRun() ? 1 : 0; if (st !== this._voWkSt) { this._voWkSt = st; this._last = null; this._draw(true); }
@@ -5203,7 +5206,7 @@ class QuintDashboard extends HTMLElement {
       const ss = window.speechSynthesis; if (!ss) { this._voSpkErr = "this browser cannot speak"; if (cb) setTimeout(cb, 600); return; }
       const txt = String(t), L = lang || "en-US";
       this._voMute = Date.now() + 1200 + 70 * txt.length;   /* the listener ignores what it hears while Quint talks */
-      this._voWakeStop(); this._voWkNext = Date.now() + 1500 + 80 * txt.length;   /* and an open microphone silences the speaker on some phones: it is closed while Quint talks and opens again afterwards */
+      this._voWakeStop(); this._voWkNext = Date.now() + 900 + 55 * txt.length;   /* and an open microphone silences the speaker on some phones: it is closed while Quint talks and opens again afterwards */
       ss.cancel();
       setTimeout(() => {   /* speak right after cancel is dropped by some browsers: wait a moment */
         try {
@@ -5356,7 +5359,7 @@ class QuintDashboard extends HTMLElement {
       r.onerror = (e) => { this._voErr = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is not allowed. Allow it for this site in the browser or app settings, or type the command." : e.error === "no-speech" ? "I heard nothing. Tap the microphone and try again." : e.error === "network" ? "Speech recognition needs the internet in this browser. Type the command instead." : e.error === "aborted" ? "" : "Could not listen (" + e.error + "). Type the command instead."; this._voLis = false; this._voRec = null; this._last = null; this._draw(true); };
       r.onend = () => { const tx = fin || this._voLive || ""; this._voLis = false; this._voRec = null; this._voLive = ""; const test = this._voTestOnly; this._voTestOnly = false; if (test) { this._voHeard = tx.trim(); this._voTestRes = tx.trim() ? "Heard: \"" + tx.trim() + "\"" : "Heard nothing: check the microphone permission and volume"; }
         this._last = null; this._draw(true); if (tx.trim() && !test) this._voSend(tx); };
-      this._voErr = ""; this._voLive = ""; this._voLis = true;
+      this._voErr = ""; this._voLive = ""; this._voLis = true; clearTimeout(this._voLisT); this._voLisT = setTimeout(() => { if (this._voLis) { this._voStop(); this._last = null; this._draw(true); } }, 20000);
       try { r.start(); } catch (e) { this._voLis = false; this._voRec = null; this._voErr = "Could not start the microphone. Type the command instead."; }
       this._last = null; this._draw(true); return;
     }
