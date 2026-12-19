@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.115.0";
+const VER = "1.116.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -348,7 +348,7 @@ function voiceParse(text, ctx) {
 function voName(x) { return String((x && x.name) || "").toLowerCase().replace(/['’`]/g, "").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean).map(voStem); }
 
 const CSS = `
-.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
+.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.vowk{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.vowk b{display:block;font-size:13px}.vowk small{display:block;font-size:11px;opacity:.7;margin-top:2px}.vow{color:#7dffb0!important}.vow::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.gb.vow{position:relative}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
 :host{display:block;--vh:100vh;height:var(--vh);overflow-y:auto;--ac:#e8c98f;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff6b6b;--mu:#9aa6bd;--tx:#eef1f6;--bd:rgba(255,255,255,.10);--cd:rgba(12,16,26,.55);--ta:.55;--tc:rgba(12,16,26,var(--ta));--tbd:rgba(255,255,255,calc(var(--ta) * .18));--serif:"Cormorant Garamond","Quint Serif",Georgia,"Times New Roman",serif;color:var(--tx);font-family:"Inter","Quint Sans",-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
 @supports (height:100dvh){:host{--vh:100dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1791,7 +1791,7 @@ class QuintDashboard extends HTMLElement {
     this._auf = () => { this._audioUnlock(); this._camSndGesture(); };
     this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
-    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); }, 1000);
+    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._voWakeTick(); }, 1000);
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
   disconnectedCallback() { this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._iv7); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
@@ -1882,7 +1882,7 @@ class QuintDashboard extends HTMLElement {
     c.order = { ...(c.order || {}), ...(o.order || {}) };
     ["name", "title", "bg", "pills"].forEach((k) => { if (o[k]) c[k] = o[k]; });
     if (typeof o.credit === "string") c.credit = o.credit;
-    if (o.voice && typeof o.voice === "object") c.voice = { on: o.voice.on !== false, speak: o.voice.speak !== false, ha: o.voice.ha !== false, lang: String(o.voice.lang || "").slice(0, 20), agent: String(o.voice.agent || "").slice(0, 60) };
+    if (o.voice && typeof o.voice === "object") c.voice = { on: o.voice.on !== false, speak: o.voice.speak !== false, ha: o.voice.ha !== false, lang: String(o.voice.lang || "").slice(0, 20), agent: String(o.voice.agent || "").slice(0, 60), word: String(o.voice.word || "").slice(0, 60) };
     if (o.snd && typeof o.snd === "object") c.snd = { cam: o.snd.cam !== false, tile: o.snd.tile === true };
     if (Array.isArray(o.hlist)) c.hlist = o.hlist.filter((x) => typeof x === "string");
     else if (o.hlay && Array.isArray(o.hlay.l) && Array.isArray(o.hlay.r)) c.hlist = [...o.hlay.l, ...o.hlay.r].filter((x) => typeof x === "string");
@@ -3644,7 +3644,7 @@ class QuintDashboard extends HTMLElement {
       this._c.thermo = { ...(this._c.thermo || {}), cond: m }; this._save(); this._last = null; this._draw(true); return;
     }
     if (adm && d.thl) { const th = (this._c.thermo = { ...(this._c.thermo || {}) }); th.names = { ...(th.names || {}), [d.thl]: t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 20) }; this._save(); this._draw(true); return; }
-    if (adm && d.vocfg) { const o = (this._c.voice = this._c.voice && typeof this._c.voice === "object" ? this._c.voice : {}); o[d.vocfg === "agent" ? "agent" : "lang"] = t.value.trim().replace(/[^A-Za-z0-9_.\-]/g, "").slice(0, 60); this._save(); return; }
+    if (adm && d.vocfg) { const o = (this._c.voice = this._c.voice && typeof this._c.voice === "object" ? this._c.voice : {}); o[d.vocfg === "agent" ? "agent" : d.vocfg === "word" ? "word" : "lang"] = d.vocfg === "word" ? t.value.replace(/[^\p{L}\p{N} ,]+/gu, "").trim().slice(0, 60) : t.value.trim().replace(/[^A-Za-z0-9_.\-]/g, "").slice(0, 60); this._save(); return; }
     if (adm && d.svct) { this._c.svcTitle = this._c.svcTitle || {}; this._c.svcTitle[d.svct] = t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 24); this._save(); this._draw(true); return; }
     if (d.kds) { const [id, fn] = d.kds.split("|"); this._kdSet(id, fn, fn === "pos" ? 100 - +t.value : +t.value); return; }
     if (d.slider) { const [dom, srv, key, div] = d.slider.split("|"); this._h.callService(dom, srv, { entity_id: d.e, [key]: +t.value / +div }); }
@@ -4912,6 +4912,42 @@ class QuintDashboard extends HTMLElement {
   _voSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
   _voLang() { return this._voCfg().lang || (navigator.language || "en-US"); }
   _voClose() { this._voOpen = false; this._voStop(); try { speechSynthesis.cancel(); } catch (e) {} }
+  /* ---------- wake word: say "Quint, turn off the lights" without touching the screen (this device, while the panel is open) ---------- */
+  _voWakeOn() { try { return localStorage.getItem("quint_vowake") === "1"; } catch (e) { return false; } }
+  _voWords() { const w = String(this._voCfg().word || "quint, intellect").toLowerCase().split(",").map((x) => x.trim().replace(/[^\p{L}\p{N} ]+/gu, "").trim()).filter(Boolean); return w.length ? w : ["quint"]; }
+  _voWakeSet(on) {
+    try { if (on) localStorage.setItem("quint_vowake", "1"); else localStorage.removeItem("quint_vowake"); } catch (e) {}
+    this._voWakeErr = ""; if (!on) this._voWakeStop(); else this._voWkNext = 0;
+    this._last = null; this._draw(true);
+  }
+  _voWakeStop() { try { if (this._voWk) { this._voWk.onend = null; this._voWk.onerror = null; this._voWk.abort(); } } catch (e) {} this._voWk = null; }
+  _voWakeTick() {
+    const run = this._voWakeOn() && this._voOn() && !!this._voSR() && !!this._h && !document.hidden && !this._voLis && !this._voWakeErr;
+    if (!run) { if (this._voWk) this._voWakeStop(); return; }
+    if (this._voWk || Date.now() < (this._voWkNext || 0)) return;
+    const SR = this._voSR(); let r;
+    try { r = new SR(); r.lang = this._voLang(); r.continuous = true; r.interimResults = false; r.maxAlternatives = 1; } catch (e) { this._voWakeErr = "Could not start the microphone."; return; }
+    r.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) this._voHear(e.results[i][0].transcript); };
+    r.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is not allowed, so the wake word is off. Allow the microphone for this site and switch it on again."; try { localStorage.removeItem("quint_vowake"); } catch (x) {} this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
+    };
+    r.onend = () => { this._voWk = null; this._voWkNext = Date.now() + 700; };
+    this._voWk = r; this._voWkNext = Date.now() + 700;
+    try { r.start(); } catch (e) { this._voWk = null; this._voWkNext = Date.now() + 5000; }
+  }
+  /* a finished sentence from the always-on listener: act only after the wake word (or in the few seconds after the word alone) */
+  _voHear(tx) {
+    tx = String(tx || "").trim(); if (!tx || Date.now() < (this._voMute || 0)) return;
+    if (this._voAwait && Date.now() < this._voAwait) { this._voAwait = 0; return this._voSend(tx); }
+    const low = tx.toLowerCase();
+    for (const w of this._voWords()) {
+      const m = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:(?:hey|ok|okay)\\s+)?" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![\\p{L}\\p{N}])", "u").exec(low); if (!m) continue;
+      const cmd = tx.slice(m.index + m[0].length).replace(/^[\s,.:;!?-]+/, "");
+      if (cmd) return this._voSend(cmd);
+      this._voAwait = Date.now() + 8000; this._voToast("Listening…"); if (this._voCfg().speak !== false) this._voSpeak("Yes?"); return;
+    }
+  }
+  _voToast(t) { if (!this._voOpen) this._toast(t); }
   _voStop() { try { if (this._voRec) { this._voRec.onend = null; this._voRec.abort(); } } catch (e) {} this._voRec = null; this._voLis = false; }
   /* everything a command may act on, already limited to what this person may see */
   _voCtx() {
@@ -4937,6 +4973,8 @@ class QuintDashboard extends HTMLElement {
     let r;
     try { r = await this._voRun(text); } catch (e) { r = { say: "That did not work: " + this._err(e, "error"), ok: false }; }
     item.busy = false; item.a = r.say || "Done"; item.ok = r.ok !== false;
+    if (this._voPend && this._voWakeOn()) this._voAwait = Date.now() + 10000;
+    this._voToast(item.a);
     this._last = null; this._draw(true);
     if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say);
     setTimeout(() => { try { const b = this.shadowRoot.querySelector(".vohist"); if (b) b.scrollTop = b.scrollHeight; } catch (e) {} }, 30);
@@ -4944,7 +4982,8 @@ class QuintDashboard extends HTMLElement {
   _voSpeak(t) {
     try {
       if (!window.speechSynthesis) return; speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(t)); u.lang = this._voLang(); speechSynthesis.speak(u);
+      const u = new SpeechSynthesisUtterance(String(t)); u.lang = this._voLang(); this._voMute = Date.now() + 1200 + 70 * String(t).length; u.onend = u.onerror = () => { this._voMute = Date.now() + 900; };
+      speechSynthesis.speak(u);
     } catch (e) {}
   }
   async _voRun(text) {
@@ -5058,11 +5097,13 @@ class QuintDashboard extends HTMLElement {
     if (a === "close") { this._voClose(); return this._draw(true); }
     if (a === "send") { const i = this.shadowRoot.querySelector("[data-voin]"), t = (i && i.value) || this._voText || ""; if (i) i.value = ""; return this._voSend(t); }
     if (a === "chip") return this._voSend(d.vt || "");
+    if (a === "wake") { if (!this._voWakeOn() && !this._voSR()) { this._voErr = "This browser or app cannot listen, so the wake word is not available here."; this._last = null; return this._draw(true); } this._voErr = ""; return this._voWakeSet(!this._voWakeOn()); }
     if (a === "clear") { this._voHist = []; this._voPend = null; this._voLast = null; this._voConv = null; this._last = null; return this._draw(true); }
     if (a === "mic") {
       if (this._voLis) { this._voStop(); this._last = null; return this._draw(true); }
       const SR = this._voSR(); if (!SR) { this._voErr = "This browser or app cannot listen. Type the command, or use the microphone key of your keyboard."; this._last = null; return this._draw(true); }
       try { speechSynthesis.cancel(); } catch (e) {}
+      this._voWakeStop(); this._voWkNext = Date.now() + 1500;
       const r = new SR(); this._voRec = r; r.lang = this._voLang(); r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
       let fin = "";
       r.onresult = (e) => { let tx = ""; for (let i = 0; i < e.results.length; i++) { tx += e.results[i][0].transcript; if (e.results[i].isFinal) fin = tx; } this._voLive = tx; this._voUpd(); };
@@ -5084,6 +5125,7 @@ class QuintDashboard extends HTMLElement {
       <div class="vohist">${H.length ? H.map((h) => `<div class="voq">${E(h.q)}</div><div class="voa ${h.ok ? "" : "bad"}">${h.busy ? "…" : E(h.a)}</div>`).join("") : `<div class="vohelp">Say or type what you want, for example:</div><div class="vochips">${chips}</div>`}</div>
       ${this._voErr ? `<div class="voerr">${E(this._voErr)}</div>` : ""}
       <div class="vomic"><button class="vobtn ${lis ? "on" : ""}" data-vo="mic" title="${SR ? (lis ? "Stop" : "Speak") : "Speech recognition is not available here"}" ${SR ? "" : "disabled"}>${MIC_I}</button><div class="volive">${lis ? E(this._voLive || "Listening…") : SR ? "Tap the microphone and speak" : "Speech input is not available here: type below"}</div></div>
+      ${SR ? `<div class="vowk"><div><b>Wake word</b><small>${this._voWakeOn() ? "listening: say " + E(this._voWords().map((w) => '"' + w + '"').join(" or ")) + " and then the command" : "listen all the time on this device and act after " + E(this._voWords().map((w) => '"' + w + '"').join(" or "))}</small></div><button class="sw ${this._voWakeOn() ? "on" : ""}" data-vo="wake" title="Wake word"></button></div>` : ""}
       <div class="voin"><input type="text" data-voin="1" placeholder="Type a command" autocomplete="off" enterkeyhint="send" value="${E(this._voText || "")}"><button class="sbtn" data-vo="send">Send</button></div>
       <div class="vofoot">${H.length ? '<button class="vochip" data-vo="clear">Clear</button>' : ""}<span>${this._voHa() ? "Not understood commands go to Home Assistant's assistant." : "Locks, doors, garage and alarm are never operated by voice."}</span></div>
     </div></div>`;
@@ -6707,6 +6749,7 @@ class QuintDashboard extends HTMLElement {
           row("Voice assistant", "show the microphone button for everyone", tg(vo.on !== false, `data-s="adv|von|${vo.on !== false ? 0 : 1}"`)) +
           (vo.on !== false ? row("Speak the answers", "read the answer aloud", tg(vo.speak !== false, `data-s="adv|vspeak|${vo.speak !== false ? 0 : 1}"`)) +
             row("Ask Home Assistant", "commands Quint does not know go to the assistant of Home Assistant (an AI agent if you set one up there). It works for admins only, because it ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
+            row("Wake word", "the word to say before a command when the wake word is on in the voice window; one or more, separated by commas. Choose a distinctive word, speech recognition may mishear short ones", `<input type="text" data-vocfg="word" value="${E(vo.word || "")}" placeholder="quint, intellect" style="width:180px">`) +
             row("Language", "of the speech, for example en-US or ar-SA. Empty uses the language of the browser", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) +
             row("Assistant id", "optional: the id of the conversation agent in Home Assistant, empty uses the default one", `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) : "")) +
         sec("What normal users can do", "admins are never limited",
@@ -7067,14 +7110,14 @@ class QuintDashboard extends HTMLElement {
       const back = this._parentOf(V) || "";
       const hamb = !this._locked() && (this._narrow || localStorage.getItem("quint_full") === "1");
       const nU = this._nList().filter((x) => !x.read).length;
-      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
+      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb ${this._voWakeOn() && this._voSR() ? "vow" : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
     } else {
       tabs = `<span class="tind" data-id="tind" data-ks="1"></span>` + pages.map((x) => tab(x[1] ? "act" : "", x[2], x[3], x[4], x[5])).join("");
     }
     const cr = this._credit(), adm = this._admin();
     const sy = this.scrollTop;
     const vk = JSON.stringify(V), changed = this._vk !== vk;
-    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
+    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
     if (html === this._last) { Object.values(this._lvc || {}).forEach((e) => (e.hass = this._h)); Object.values(this._h3el || {}).forEach((e) => (e.hass = this._h)); if (this._h3panel) this._h3panel.hass = this._h; if (this._h3dNeedsFit()) this._mountLv(); return; }
     this._last = html; this._vk = vk;
     const tpl = document.createElement("template");
