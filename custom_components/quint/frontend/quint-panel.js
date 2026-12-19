@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.118.0";
+const VER = "1.119.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1788,7 +1788,7 @@ class QuintDashboard extends HTMLElement {
     ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.addEventListener(ev, this._actf, { passive: true, capture: true }));
     document.addEventListener("visibilitychange", this._visf);
     /* phones and the Home Assistant app only allow sound after a tap: the first touch switches the alert sound on */
-    this._auf = () => { this._audioUnlock(); this._camSndGesture(); if (this._voWakeOn() && !this._voWk) this._voWakeTick(true); };
+    this._auf = () => { this._audioUnlock(); this._camSndGesture(); if (this._voWakeOn() && !this._voWk) this._voWakeTick(true); this._voPrime(); };
     this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
     this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._voWakeTick(); }, 1000);
@@ -5013,11 +5013,17 @@ class QuintDashboard extends HTMLElement {
     if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say, r.lang);
     setTimeout(() => { try { const b = this.shadowRoot.querySelector(".vohist"); if (b) b.scrollTop = b.scrollHeight; } catch (e) {} }, 30);
   }
+  _voPrime() {   /* browsers only allow speech after a tap on the page: one silent word at the first tap unlocks it for the answers that come later */
+    if (this._voPrimed || !window.speechSynthesis) return; this._voPrimed = true;
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
+  }
+  _voBeep() { try { this._audioUnlock(); this._beep(false); } catch (e) {} }   /* the browser refused to speak: at least a sound tells that the command was done */
   _voSpeak(t, lang) {
     try {
       const ss = window.speechSynthesis; if (!ss) { this._voSpkErr = "this browser cannot speak"; return; }
       const txt = String(t), L = lang || "en-US";
       this._voMute = Date.now() + 1200 + 70 * txt.length;   /* the listener ignores what it hears while Quint talks */
+      this._voWakeStop(); this._voWkNext = Date.now() + 1500 + 80 * txt.length;   /* and an open microphone silences the speaker on some phones: it is closed while Quint talks and opens again afterwards */
       ss.cancel();
       setTimeout(() => {   /* speak right after cancel is dropped by some browsers: wait a moment */
         try {
@@ -5026,8 +5032,8 @@ class QuintDashboard extends HTMLElement {
           u.lang = v ? v.lang : L; if (v) u.voice = v;
           this._voSpkVoice = v ? v.name + " (" + v.lang + ")" : V.length ? "no voice for " + L + ", the default one" : "no voices installed";
           u.onstart = () => { this._voSpkOk = Date.now(); this._voSpkErr = ""; };
-          u.onend = () => { this._voMute = Date.now() + 900; };
-          u.onerror = (e) => { this._voSpkErr = (e && e.error) || "error"; this._voMute = Date.now() + 900; };
+          u.onend = () => { this._voMute = Date.now() + 900; this._voWkNext = Date.now() + 500; };
+          u.onerror = (e) => { this._voSpkErr = (e && e.error) || "error"; this._voMute = Date.now() + 900; this._voWkNext = Date.now() + 500; if (this._voSpkErr === "not-allowed") this._voBeep(); };
           if (ss.resume) ss.resume(); ss.speak(u);
         } catch (e) { this._voSpkErr = String((e && e.message) || e); }
       }, 80);
@@ -5068,7 +5074,7 @@ class QuintDashboard extends HTMLElement {
     const rn = p.room ? (this._rooms().find((r) => r.id === p.room) || {}).name : "";
     const fix = (t) => { let a = t._act || p.act; if (t.type === "shades" && (a === "on" || a === "off")) a = a === "on" ? "open" : "close"; return a; };
     const by = {}, kx = [], kt = [], res = {}; let n = 0;
-    const note = (type, a) => { const k = type + "|" + a; res[k] = (res[k] || 0) + 1; n++; };
+    const note = (type, a, nm) => { const k = type + "|" + a; (res[k] = res[k] || []).push(nm || ""); n++; }, nameOf = (src, id) => (T.find((x) => x.src === src && x.id === id) || {}).name || "";
     if (p.kind === "act") {
       T.forEach((t) => {
         const a = fix(t);
@@ -5079,7 +5085,7 @@ class QuintDashboard extends HTMLElement {
           if (t.type !== "shades" && ["open_cover", "close_cover", "stop_cover"].includes(sv)) return;
           if (["pause", "play"].includes(a) && t.type !== "media") return;
           if (t.type === "climate" && !["turn_on", "turn_off"].includes(sv)) return;
-          const k = dom + "|" + sv; (by[k] = by[k] || []).push(t.id); note(t.type, a);
+          const k = dom + "|" + sv; (by[k] = by[k] || []).push(t.id); note(t.type, a, t.name);
         } else if (t.src === "kd") {
           const d = this._kdList().find((x) => x.id === t.id); if (!d) return; const w = (fn) => !!((d.s || {})[fn] || {}).w;
           if (t.type === "shades") { if (a === "stop" && w("stop")) kx.push([t.id, "stop", 1, t.type, a]); else if (a === "open" && w("move")) kx.push([t.id, "move", 0, t.type, a]); else if (a === "close" && w("move")) kx.push([t.id, "move", 1, t.type, a]); }
@@ -5093,8 +5099,8 @@ class QuintDashboard extends HTMLElement {
       T.forEach((t) => {
         const L = p.level;
         if (t.src === "ha") {
-          if (t.type === "lights") { if (L <= 0) (by["light|turn_off"] = by["light|turn_off"] || []).push(t.id); else (by["light|turn_on|" + L] = by["light|turn_on|" + L] || []).push(t.id); note("lights", "level"); }
-          else if (t.type === "shades") { (by["cover|set_cover_position|" + L] = by["cover|set_cover_position|" + L] || []).push(t.id); note("shades", "level"); }
+          if (t.type === "lights") { if (L <= 0) (by["light|turn_off"] = by["light|turn_off"] || []).push(t.id); else (by["light|turn_on|" + L] = by["light|turn_on|" + L] || []).push(t.id); note("lights", "level", t.name); }
+          else if (t.type === "shades") { (by["cover|set_cover_position|" + L] = by["cover|set_cover_position|" + L] || []).push(t.id); note("shades", "level", t.name); }
         } else if (t.src === "kd") {
           const d = this._kdList().find((x) => x.id === t.id); if (!d) return; const w = (fn) => !!((d.s || {})[fn] || {}).w;
           if (t.type === "lights" && w("dim")) { kx.push([t.id, "dim", L, "lights", "level"]); }
@@ -5109,7 +5115,7 @@ class QuintDashboard extends HTMLElement {
           const s = S[t.id]; if (!s) return; const a = s.attributes || {}, mn = a.min_temp != null ? +a.min_temp : 5, mx = a.max_temp != null ? +a.max_temp : 35;
           const cur = a.temperature != null ? +a.temperature : a.current_temperature != null ? +a.current_temperature : 21;
           let v = p.value != null ? p.value : cur + p.delta; v = Math.round(Math.max(mn, Math.min(mx, v)) * 10) / 10;
-          (by["climate|set_temperature|" + v] = by["climate|set_temperature|" + v] || []).push(t.id); note("climate", "temp");
+          (by["climate|set_temperature|" + v] = by["climate|set_temperature|" + v] || []).push(t.id); note("climate", "temp", t.name);
         } else if (t.src === "kt") {
           const k = this._ktList().find((x) => x.id === t.id); if (!k) return; const lim = this._ktLim(k), cur = this._ktVal(k, "target");
           let v = p.value != null ? p.value : (cur == null ? 21 : cur) + p.delta; v = Math.round(Math.max(lim.mn, Math.min(lim.mx, v)) * 100) / 100;
@@ -5122,20 +5128,21 @@ class QuintDashboard extends HTMLElement {
       const [dom, sv, x] = k.split("|"), ids = by[k], d = x != null ? (dom === "light" ? { brightness_pct: +x } : dom === "cover" ? { position: +x } : { temperature: +x }) : {};
       try { for (let i = 0; i < ids.length; i += 100) await cs(dom, sv, { entity_id: ids.slice(i, i + 100), ...d }); } catch (e) { bad = this._err(e, "some devices did not answer"); }
     }
-    for (const [id, fn, v, ty, a] of kx) { await this._kdSet(id, fn, fn === "pos" ? v : v); note(ty, a); }
-    for (const [id, fn, v, ty, a] of kt) { await this._kxSet(id, fn, v); note(ty, a); }
+    for (const [id, fn, v, ty, a] of kx) { await this._kdSet(id, fn, fn === "pos" ? v : v); note(ty, a, nameOf("kd", id)); }
+    for (const [id, fn, v, ty, a] of kt) { await this._kxSet(id, fn, v); note(ty, a, nameOf("kt", id)); }
     this._voLast = T.slice(0, 40);
     if (!n) return { say: "I could not do that with " + (p.kind === "act" ? "these devices." : "that."), ok: false };
     if (bad) return { say: "Some devices did not answer: " + bad, ok: false };
+    /* the answer is a sentence that sounds right when it is spoken: "The kitchen light is turned on." */
     const NM = { lights: ["light", "lights"], shades: ["shade", "shades"], climate: ["thermostat", "thermostats"], media: ["media player", "media players"], switches: ["switch", "switches"], fans: ["fan", "fans"] };
-    const VB = { on: "on", off: "off", open: "open", close: "closed", stop: "stopped", toggle: "toggled", pause: "paused", play: "playing" };
+    const VB = { on: "turned on", off: "turned off", open: "opened", close: "closed", stop: "stopped", toggle: "switched", pause: "paused", play: "playing" };
     const part = Object.keys(res).map((k) => {
-      const [ty, a] = k.split("|"), c = res[k], nm = NM[ty][c === 1 ? 0 : 1];
-      if (a === "level") return nm === "shade" || nm === "shades" ? c + " " + nm + " at " + p.level + " percent" : c + " " + nm + " at " + p.level + " percent";
-      if (a === "temp") return c + " " + nm + (p.value != null ? " set to " + p.value + " degrees" : p.delta > 0 ? " warmer" : " cooler");
-      return c + " " + nm + " " + VB[a];
+      const [ty, a] = k.split("|"), L = res[k], c = L.length, one = c === 1 && L[0], subj = one ? "The " + L[0].replace(/^the\s+/i, "") : (c === 1 ? "The " + NM[ty][0] : "The " + c + " " + NM[ty][1] + (rn ? " in " + rn : "")), be = c === 1 ? "is" : "are";
+      if (a === "level") return subj + " " + be + " set to " + p.level + " percent";
+      if (a === "temp") return subj + " " + be + (p.value != null ? " set to " + p.value + " degrees" : p.delta > 0 ? " set warmer" : " set cooler");
+      return subj + " " + be + " " + VB[a];
     });
-    return { say: "Done: " + part.join(", ") + (rn ? " in " + rn : "") + "." };
+    return { say: part.join(". ") + "." };
   }
   _voAct(a, d) {
     if (a === "open") {
