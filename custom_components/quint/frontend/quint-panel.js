@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.121.0";
+const VER = "1.122.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -4989,13 +4989,23 @@ class QuintDashboard extends HTMLElement {
     const run = this._voWakeOn() && this._voOn() && !!this._voSR() && !!this._h && !document.hidden && !this._voLis;
     /* it never gives up: whatever ends or fails, it is started again (a slow retry when something is really wrong) */
     if (!run) { if (this._voWk) this._voWakeStop(); }
+    else if (this._voWk && this._voWkS) {
+      /* health: a session that never really started, or one that sat idle for long, is replaced by a fresh one (some browsers leave a dead one behind, mostly after speaking) */
+      const S = this._voWkS, now = Date.now(), age = now - S.t0;
+      const dead = (!S.started && !S.audio && age > 4000) || (S.started && !S.audio && this._voAudioSeen && age > 6000);
+      if (dead) { this._voWkZ = (this._voWkZ || 0) + 1; this._voWkZc = (this._voWkZc || 0) + 1; this._voWkLast = "the listener was stuck and was restarted"; this._voWakeStop(); this._voWkEnd = now; this._voWkNext = now + (this._voWkZc % 3 === 0 ? 1500 : 200); if (this._voWkZc % 3 === 0) { try { speechSynthesis.cancel(); } catch (e) {} } }
+      else if (age > 30000 && now - S.act > 4000 && !(this._voAwait > now) && !(this._voMute > now)) { this._voWkRec = (this._voWkRec || 0) + 1; this._voWakeStop(); this._voWkEnd = now; this._voWkNext = now + 150; }
+    }
     else if (!this._voWk && (force || Date.now() >= (this._voWkNext || 0) || Date.now() - (this._voWkAt || 0) > 8000)) {
       const SR = this._voSR(); let r; this._voWkAt = Date.now();
       try { r = new SR(); r.lang = this._voLang(); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; } catch (e) { this._voWkLast = "could not create the listener: " + ((e && e.message) || e); this._voWkNext = Date.now() + 4000; r = null; }
       if (r) {
-        r.onstart = () => { this._voWakeErr = ""; this._voWkFail = 0; };
+        const S = { t0: Date.now(), started: false, audio: false, act: Date.now() }; this._voWkS = S; this._voWkN = (this._voWkN || 0) + 1;
+        r.onstart = () => { S.started = true; this._voWakeErr = ""; this._voWkFail = 0; };
+        r.onaudiostart = () => { S.audio = true; this._voAudioSeen = true; this._voWkZc = 0; };
+        r.onspeechstart = r.onsoundstart = () => { S.act = Date.now(); };
         r.onresult = (e) => {
-          this._voWkEnd = Date.now(); this._voWkLast = ""; this._voWakeErr = ""; this._voWkFail = 0;
+          S.act = Date.now(); this._voWkEnd = Date.now(); this._voWkLast = ""; this._voWakeErr = ""; this._voWkFail = 0;
           for (let i = e.resultIndex; i < e.results.length; i++) {
             const tx = e.results[i][0].transcript; this._voHeard = tx; const el = this.shadowRoot.querySelector(".voheard"); if (el) el.textContent = '"' + tx + '"';
             if (this._voOrbOn && this._voOrbSt === "listening" && Date.now() >= (this._voMute || 0)) { const ob = this.shadowRoot.querySelector(".voorbt"); if (ob) ob.textContent = tx; }
@@ -5006,7 +5016,7 @@ class QuintDashboard extends HTMLElement {
           if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is blocked. Allow it for this site (it needs https), or tap the page once. Quint keeps trying."; this._voWkFail = (this._voWkFail || 0) + 1; this._voWkNext = Date.now() + Math.min(15000, 2000 * this._voWkFail); this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
           else if (e.error !== "no-speech" && e.error !== "aborted") this._voWkLast = e.error === "network" ? "network: the browser could not reach its speech service" : e.error === "audio-capture" ? "audio-capture: no microphone found" : e.error === "language-not-supported" ? "language-not-supported: change the language in Settings" : e.error;
         };
-        r.onend = () => { this._voWk = null; this._voWkEnd = Date.now(); if (!(this._voWkNext > Date.now())) this._voWkNext = Date.now() + 250; };   /* the browser ends a session now and then: the next one starts a moment later */
+        r.onend = () => { if (this._voWk === r) this._voWk = null; this._voWkEnd = Date.now(); if (!(this._voWkNext > Date.now())) this._voWkNext = Date.now() + 250; };   /* the browser ends a session now and then: the next one starts a moment later */
         this._voWk = r; this._voWkNext = Date.now() + 250; this._voWkEnd = Date.now();
         try { r.start(); } catch (e) { this._voWk = null; this._voWkNext = Date.now() + 3000; this._voWkLast = "could not start: " + ((e && e.message) || e); }
       }
@@ -5193,7 +5203,7 @@ class QuintDashboard extends HTMLElement {
     const orb = (wake || timer) && o.orb !== false, follow = wake && !timer && this._voWakeOn() && (o.follow !== false || !!this._voPend) && !r.noFollow;
     if (orb && say) this._voOrbShow("speaking", say);
     let fin = false;
-    const done = () => { if (fin) return; fin = true; if (follow) { this._voAwait = Date.now() + 7000; if (orb) this._voOrbShow("listening", "", 7000); } else if (orb) this._voOrbHide(timer ? 5000 : 1200); };
+    const done = () => { if (fin) return; fin = true; if (wake && this._voWakeOn()) { this._voWakeStop(); this._voWkEnd = Date.now(); this._voWkNext = Date.now() + 300; } if (follow) { this._voAwait = Date.now() + 7000; if (orb) this._voOrbShow("listening", "", 7000); } else if (orb) this._voOrbHide(timer ? 5000 : 1200); };
     if (o.speak !== false && say) { this._voSpeak(say, r.lang, done); setTimeout(done, 3000 + 90 * say.length); } else setTimeout(done, orb && say ? 2500 : 0);
   }
   _voPrime() {   /* browsers only allow speech after a tap on the page: one silent word at the first tap unlocks it for the answers that come later */
@@ -5343,6 +5353,7 @@ class QuintDashboard extends HTMLElement {
     if (a === "chip") return this._voSend(d.vt || "");
     if (a === "orbx") { try { speechSynthesis.cancel(); } catch (e) {} this._voAwait = 0; this._voOrbHide(0); return; }
     if (a.startsWith("rate|")) { try { localStorage.setItem("quint_vorate", a.slice(5)); } catch (e) {} this._voAct("tspk", {}); this._last = null; this._draw(true); return; }
+    if (a === "wakere") { this._voWakeErr = ""; this._voWakeStop(); this._voWkNext = 0; this._voWakeTick(true); this._last = null; this._draw(true); return; }
     if (a === "tspk") { this._voSpkErr = ""; this._voSpeak("Hello, this is Quint. If you can hear me, the speaker works.", this._voCfg().lang); this._toast("Speaking…"); setTimeout(() => { this._last = null; this._draw(true); }, 2500); return; }
     if (a === "tmic") { this._voTestRes = "Listening… say something"; this._voTestOnly = true; this._voAct("mic", {}); return; }
     if (a === "tperm") { this._voPermQ(true); return; }
@@ -5388,6 +5399,7 @@ class QuintDashboard extends HTMLElement {
       ["Spoken last", this._voSpkErr ? "error: " + this._voSpkErr : this._voSpkOk ? "ok" : "not yet", this._voSpkErr ? false : this._voSpkOk ? true : null],
       ["Listening language", this._voLang(), null],
       ["Wake word listener", !on ? "off on this device" : !SR ? "not possible here" : this._voWakeErr ? this._voWakeErr : run ? "listening" : "waiting to start (tap the page once)", !on ? null : run && !this._voWakeErr],
+      ["Listener sessions", on ? (this._voWkN || 0) + " started, " + (this._voWkZ || 0) + " restarted because stuck, " + (this._voWkRec || 0) + " refreshed" : "off", null],
       ["Wake words", this._voWords().map((w) => '"' + w + '"').join(", "), null],
       ["Last heard", this._voHeard ? '"' + this._voHeard + '"' : "nothing yet", null],
       ["Last listener error", this._voWkLast || "none", this._voWkLast ? false : null],
@@ -5405,7 +5417,7 @@ class QuintDashboard extends HTMLElement {
       ${this._voErr ? `<div class="voerr">${E(this._voErr)}</div>` : ""}
       <div class="vomic"><button class="vobtn ${lis ? "on" : ""}" data-vo="mic" title="${SR ? (lis ? "Stop" : "Speak") : "Speech recognition is not available here"}" ${SR ? "" : "disabled"}>${MIC_I}</button><div class="volive">${lis ? E(this._voLive || "Listening…") : SR ? "Tap the microphone and speak" : "Speech input is not available here: type below"}</div></div>
       ${SR ? `<div class="vowk"><div><b>Wake word</b><small>${this._voWakeOn() ? "listening: say " + E(this._voWords().map((w) => '"' + w + '"').join(" or ")) + " and then the command" : "listen all the time on this device and act after " + E(this._voWords().map((w) => '"' + w + '"').join(" or "))}</small></div><button class="sw ${this._voWakeOn() ? "on" : ""}" data-vo="wake" title="Wake word"></button></div>
-      ${SR && this._voWakeOn() ? `<div class="vost">${this._voWakeErr ? E(this._voWakeErr) : this._voWakeRun() ? "Listening for the wake word. Heard: " : "Starting the wake word listener… tap the page once if it does not start. Heard: "}<span class="voheard">${this._voHeard ? E('"' + this._voHeard + '"') : "nothing yet"}</span>${this._voWkLast ? " · " + E(this._voWkLast) : ""}</div>` : ""}
+      ${SR && this._voWakeOn() ? `<div class="vost">${this._voWakeErr ? E(this._voWakeErr) : this._voWakeRun() ? "Listening for the wake word. Heard: " : "Starting the wake word listener… tap the page once if it does not start. Heard: "}<span class="voheard">${this._voHeard ? E('"' + this._voHeard + '"') : "nothing yet"}</span>${this._voWkLast ? " · " + E(this._voWkLast) : ""} <button class="vochip" data-vo="wakere">Restart</button></div>` : ""}
       ${!window.isSecureContext && window.isSecureContext !== undefined ? '<div class="voerr">This page is not https, so the browser blocks the microphone.</div>' : ""}
       <div class="vowk vowe"><div><b>Your wake word</b><small>one or more words, separated by commas. Empty uses ${E(String(this._voCfg().word || "quint, intellect"))}</small></div><input type="text" data-voword="1" value="${E(this._voMyWord())}" placeholder="${E(String(this._voCfg().word || "quint, intellect"))}" autocomplete="off" autocapitalize="off" style="width:150px"></div>` : ""}
       <div class="voin"><input type="text" data-voin="1" placeholder="Type a command" autocomplete="off" enterkeyhint="send" value="${E(this._voText || "")}"><button class="sbtn" data-vo="send">Send</button></div>
@@ -7052,7 +7064,7 @@ class QuintDashboard extends HTMLElement {
           row("Now listening for", "", "<b>" + E(wk.map((w) => '"' + w + '"').join(", ")) + "</b>")) +
         sec("Voice check", "what works on this device. Open this page on the device that has the problem",
           this._voDiag().map(([l, v, ok]) => row(l, "", `<span style="color:${ok === true ? "#7dffb0" : ok === false ? "#ff8a8a" : "inherit"}">${ok === true ? "✓ " : ok === false ? "✗ " : ""}${E(v)}</span>`)).join("") +
-          `<div class="btns"><button data-vo="tspk">Test speaker</button><button data-vo="tmic">Test microphone</button><button data-vo="tperm">Check permission</button></div>` + (this._voTestRes ? `<div class="lbl" style="padding:6px 4px 10px">${E(this._voTestRes)}</div>` : "")) +
+          `<div class="btns"><button data-vo="tspk">Test speaker</button><button data-vo="tmic">Test microphone</button><button data-vo="tperm">Check permission</button><button data-vo="wakere">Restart listener</button></div>` + (this._voTestRes ? `<div class="lbl" style="padding:6px 4px 10px">${E(this._voTestRes)}</div>` : "")) +
         sec("AI assistant", "commands Quint does not understand go to the assistant of Home Assistant. Set up an AI agent there (OpenAI, Google Gemini, Anthropic and others) and choose it here. No keys are stored in Quint",
           row("Ask the assistant", "when Quint does not know a command, ask the assistant. Works for admins only, because the assistant ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
           (vo.ha !== false ? row("Assistant", AG ? (AG.length ? AG.length + " found in Home Assistant" : "none found: add a conversation integration in Home Assistant") : "press Load to see the assistants of Home Assistant; empty uses the default one",
