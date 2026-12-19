@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.116.0";
+const VER = "1.117.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2137,6 +2137,8 @@ class QuintDashboard extends HTMLElement {
     else if (a === "eng") { c.eng = v === "std" ? "std" : "auto"; this._haOff = false; this._haBad = new Set(); this._haOkN = 0; try { localStorage.removeItem("quint_haoff"); } catch (e) {} this._last = null; }
     else if (a === "clk") c.noClock = !c.noClock;
     else if (a === "flag" && ["noClock", "noScenes", "noWeather", "noRooms", "dflt", "lock", "noArrange", "noLook", "hideUnavail"].includes(v)) c[v] = !c[v];
+    else if (a === "aiagents") { this._aiLoad(); return; }
+    else if (a === "aitest") { this._aiTry(); return; }
     else if (a === "adv") { const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), q = (c.quiet = c.quiet || {}); if (k === "home") c.homeAfter = [0, 1, 2, 5, 10, 30].includes(+x) ? +x : 0; else if (k === "qon") q.on = x === "1"; else if (k === "qfrom") q.from = +x; else if (k === "qto") q.to = +x; else if (k === "qcrit") q.crit = x === "1"; else if (k === "von" || k === "vspeak" || k === "vha") { const o = (c.voice = c.voice && typeof c.voice === "object" ? c.voice : {}); o[{ von: "on", vspeak: "speak", vha: "ha" }[k]] = x === "1"; } }
     else if (a === "ah") { if (this._autoAct(v) === false) return; }
     else if (a === "h3d") {
@@ -3644,6 +3646,7 @@ class QuintDashboard extends HTMLElement {
       this._c.thermo = { ...(this._c.thermo || {}), cond: m }; this._save(); this._last = null; this._draw(true); return;
     }
     if (adm && d.thl) { const th = (this._c.thermo = { ...(this._c.thermo || {}) }); th.names = { ...(th.names || {}), [d.thl]: t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 20) }; this._save(); this._draw(true); return; }
+    if (d.voword !== undefined) { const v = t.value.replace(/[^\p{L}\p{N} ,]+/gu, "").trim().slice(0, 60); try { if (v) localStorage.setItem("quint_voword", v); else localStorage.removeItem("quint_voword"); } catch (e) {} this._last = null; this._draw(true); this._toast(v ? "Wake word: " + v : "Wake word: back to the default"); return; }
     if (adm && d.vocfg) { const o = (this._c.voice = this._c.voice && typeof this._c.voice === "object" ? this._c.voice : {}); o[d.vocfg === "agent" ? "agent" : d.vocfg === "word" ? "word" : "lang"] = d.vocfg === "word" ? t.value.replace(/[^\p{L}\p{N} ,]+/gu, "").trim().slice(0, 60) : t.value.trim().replace(/[^A-Za-z0-9_.\-]/g, "").slice(0, 60); this._save(); return; }
     if (adm && d.svct) { this._c.svcTitle = this._c.svcTitle || {}; this._c.svcTitle[d.svct] = t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 24); this._save(); this._draw(true); return; }
     if (d.kds) { const [id, fn] = d.kds.split("|"); this._kdSet(id, fn, fn === "pos" ? 100 - +t.value : +t.value); return; }
@@ -4909,12 +4912,21 @@ class QuintDashboard extends HTMLElement {
   _voCfg() { const v = this._c && this._c.voice; return v && typeof v === "object" ? v : {}; }
   _voOn() { return !!this._h && this._voCfg().on !== false; }
   _voHa() { return this._voCfg().ha !== false && !this._perm() && !!(this._h && this._h.callWS); }   /* a person with limits never reaches Home Assistant's own assistant, which would ignore those limits */
+  async _aiLoad() {
+    try { const r = await this._h.callWS({ type: "conversation/agent/list" }); this._aiAgents = ((r && r.agents) || []).map((x) => ({ id: x.id, name: x.name })); } catch (e) { this._aiAgents = []; this._toast("Could not load the assistants: " + this._err(e, "error")); }
+    this._last = null; this._draw(true);
+  }
+  async _aiTry() {
+    const i = this.shadowRoot.querySelector("[data-aitest]"), q = (i && i.value.trim()) || "What can you do?"; this._aiTestQ = q; this._aiTestA = "Asking…"; this._last = null; this._draw(true);
+    const r = await this._voAsk(q); this._aiTestA = r.say; this._last = null; this._draw(true);
+  }
   _voSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
   _voLang() { return this._voCfg().lang || (navigator.language || "en-US"); }
   _voClose() { this._voOpen = false; this._voStop(); try { speechSynthesis.cancel(); } catch (e) {} }
   /* ---------- wake word: say "Quint, turn off the lights" without touching the screen (this device, while the panel is open) ---------- */
   _voWakeOn() { try { return localStorage.getItem("quint_vowake") === "1"; } catch (e) { return false; } }
-  _voWords() { const w = String(this._voCfg().word || "quint, intellect").toLowerCase().split(",").map((x) => x.trim().replace(/[^\p{L}\p{N} ]+/gu, "").trim()).filter(Boolean); return w.length ? w : ["quint"]; }
+  _voMyWord() { try { return localStorage.getItem("quint_voword") || ""; } catch (e) { return ""; } }
+  _voWords() { const w = String(this._voMyWord() || this._voCfg().word || "quint, intellect").toLowerCase().split(",").map((x) => x.trim().replace(/[^\p{L}\p{N} ]+/gu, "").trim()).filter(Boolean); return w.length ? w : ["quint"]; }
   _voWakeSet(on) {
     try { if (on) localStorage.setItem("quint_vowake", "1"); else localStorage.removeItem("quint_vowake"); } catch (e) {}
     this._voWakeErr = ""; if (!on) this._voWakeStop(); else this._voWkNext = 0;
@@ -5125,7 +5137,8 @@ class QuintDashboard extends HTMLElement {
       <div class="vohist">${H.length ? H.map((h) => `<div class="voq">${E(h.q)}</div><div class="voa ${h.ok ? "" : "bad"}">${h.busy ? "…" : E(h.a)}</div>`).join("") : `<div class="vohelp">Say or type what you want, for example:</div><div class="vochips">${chips}</div>`}</div>
       ${this._voErr ? `<div class="voerr">${E(this._voErr)}</div>` : ""}
       <div class="vomic"><button class="vobtn ${lis ? "on" : ""}" data-vo="mic" title="${SR ? (lis ? "Stop" : "Speak") : "Speech recognition is not available here"}" ${SR ? "" : "disabled"}>${MIC_I}</button><div class="volive">${lis ? E(this._voLive || "Listening…") : SR ? "Tap the microphone and speak" : "Speech input is not available here: type below"}</div></div>
-      ${SR ? `<div class="vowk"><div><b>Wake word</b><small>${this._voWakeOn() ? "listening: say " + E(this._voWords().map((w) => '"' + w + '"').join(" or ")) + " and then the command" : "listen all the time on this device and act after " + E(this._voWords().map((w) => '"' + w + '"').join(" or "))}</small></div><button class="sw ${this._voWakeOn() ? "on" : ""}" data-vo="wake" title="Wake word"></button></div>` : ""}
+      ${SR ? `<div class="vowk"><div><b>Wake word</b><small>${this._voWakeOn() ? "listening: say " + E(this._voWords().map((w) => '"' + w + '"').join(" or ")) + " and then the command" : "listen all the time on this device and act after " + E(this._voWords().map((w) => '"' + w + '"').join(" or "))}</small></div><button class="sw ${this._voWakeOn() ? "on" : ""}" data-vo="wake" title="Wake word"></button></div>
+      <div class="vowk vowe"><div><b>Your wake word</b><small>one or more words, separated by commas. Empty uses ${E(String(this._voCfg().word || "quint, intellect"))}</small></div><input type="text" data-voword="1" value="${E(this._voMyWord())}" placeholder="${E(String(this._voCfg().word || "quint, intellect"))}" autocomplete="off" autocapitalize="off" style="width:150px"></div>` : ""}
       <div class="voin"><input type="text" data-voin="1" placeholder="Type a command" autocomplete="off" enterkeyhint="send" value="${E(this._voText || "")}"><button class="sbtn" data-vo="send">Send</button></div>
       <div class="vofoot">${H.length ? '<button class="vochip" data-vo="clear">Clear</button>' : ""}<span>${this._voHa() ? "Not understood commands go to Home Assistant's assistant." : "Locks, doors, garage and alarm are never operated by voice."}</span></div>
     </div></div>`;
@@ -6586,7 +6599,7 @@ class QuintDashboard extends HTMLElement {
     const sec = (t, note, rows) => `<div class="ssec"><div class="shd"><span>${t}</span>${note ? `<small>${note}</small>` : ""}</div>${rows}</div>`;
     const tg = (on, a) => `<button class="sw ${on ? "on" : ""}" ${a}></button>`;
     const up = (a, v, off) => `<button class="ib2" data-s="${a}|${v}" ${off ? "disabled" : ""}>${a.endsWith("up") ? "▲" : "▼"}</button>`;
-    const tabs = !this._admin() ? [...(this._mgr() ? [["users", "Users", "add users, limit services and rooms"], ["updates", "Updates", "automatic updates and restart"]] : []), ["scenes", "Scenes", "add your own scenes"], ["ntf", "Notifications", "choose which alerts you see"], ...(this._look() ? [["rphoto", "Room photos", "pick a photo per room"], ["bg", "Background", "change it on this device"]] : [])] : [["general", "General", "title, background, layout"], ["ntf", "Notifications", "alerts for everyone"], ["pages", "Pages", "services, order, titles"], ["rooms", "Rooms", "floors, order and names"], ["rphoto", "Room photos", "background of each room"], ["devices", "Devices", "a card for every device, where it shows"], ["thermo", "Thermostat", "modes, presets, fan, KNX"], ["knxt", "KNX thermostat", "own thermostat from group addresses"], ["knxd", "KNX devices", "lights, shutters, sensors and more"], ["security", "Security", "alarm, locks, sensors, the security card"], ["rdev", "Room devices", "hide or show devices room by room"], ["srooms", "Service rooms", "hide unused rooms in each service"], ["home", "Home page", "clock, weather, services"], ["tiles", "Home tiles", "choose devices per tile"], ["grp", "Group control", "all lights, shades and more at once"], ["wall", "Camera wall", "many cameras on one screen"], ["intercom", "Intercoms", "cameras, door, calls"], ["autos", "Automations", "choose what users can run"], ["users", "Users", "add users, limit services and rooms"], ["access", "Access", "default page and lock users"], ["h3d", "3D house", this._h3d().show ? "shown on Home" : "hidden"], ["adv", "Advanced", "auto-return, quiet hours, user limits"], ["health", "Health", this._healthSub()], ["updates", "Updates", "automatic updates and restart"], ["scenes", "Scenes", "add and edit scenes"], ["bg", "Background", "your own on this device"], ["cards", "Cards", "custom cards you added"]];
+    const tabs = !this._admin() ? [...(this._mgr() ? [["users", "Users", "add users, limit services and rooms"], ["updates", "Updates", "automatic updates and restart"]] : []), ["scenes", "Scenes", "add your own scenes"], ["ntf", "Notifications", "choose which alerts you see"], ...(this._look() ? [["rphoto", "Room photos", "pick a photo per room"], ["bg", "Background", "change it on this device"]] : [])] : [["general", "General", "title, background, layout"], ["ntf", "Notifications", "alerts for everyone"], ["pages", "Pages", "services, order, titles"], ["rooms", "Rooms", "floors, order and names"], ["rphoto", "Room photos", "background of each room"], ["devices", "Devices", "a card for every device, where it shows"], ["thermo", "Thermostat", "modes, presets, fan, KNX"], ["knxt", "KNX thermostat", "own thermostat from group addresses"], ["knxd", "KNX devices", "lights, shutters, sensors and more"], ["security", "Security", "alarm, locks, sensors, the security card"], ["rdev", "Room devices", "hide or show devices room by room"], ["srooms", "Service rooms", "hide unused rooms in each service"], ["home", "Home page", "clock, weather, services"], ["tiles", "Home tiles", "choose devices per tile"], ["grp", "Group control", "all lights, shades and more at once"], ["wall", "Camera wall", "many cameras on one screen"], ["intercom", "Intercoms", "cameras, door, calls"], ["autos", "Automations", "choose what users can run"], ["users", "Users", "add users, limit services and rooms"], ["access", "Access", "default page and lock users"], ["h3d", "3D house", this._h3d().show ? "shown on Home" : "hidden"], ["ai", "AI assistant", "voice commands, wake word, AI agent"], ["adv", "Advanced", "auto-return, quiet hours, user limits"], ["health", "Health", this._healthSub()], ["updates", "Updates", "automatic updates and restart"], ["scenes", "Scenes", "add and edit scenes"], ["bg", "Background", "your own on this device"], ["cards", "Cards", "custom cards you added"]];
     const adm = this._admin();
     const tsSeg = (cur, attr, none) => `<div class="seg sm tsz">${Object.entries(TSIZES).map(([k, t]) => `<button class="${cur === k ? "on" : ""}" ${attr}="${attr === "data-s" ? "tsz|" : "tsd|"}${k}">${t.n}</button>`).join("")}${none ? `<button ${attr}="tsd|">Same as shared</button>` : ""}</div>`;
     const SCI = [["aurora", "Aurora", "Soft moving colours with a big clock. Shows home status and notifications"], ["night", "Starry night", "Dark sky with a moon and a dim clock. Easy on the eyes at night"], ["analog", "Classic analog", "A large analog clock with the date, home status and notifications"], ["frame", "Photo frame", "Your own saver photo slowly moving, with the time on top"], ["home", "Home overview", "The essentials at a glance: time, security, lights, temperature, music and notifications"]];
@@ -6739,23 +6752,32 @@ class QuintDashboard extends HTMLElement {
           row("Start in this room", "a display for one room (the room's own 3D view)", sel("room", zones, o.room))) +
         sec("Reset", "", row("Standard 3D settings", "puts every look and tool setting back to the standard (the Home choice stays)", `<button class="sbtn" data-s="h3d|reset|1">Restore</button>`));
     } else if (tab === "adv") {
-      const q = c.quiet || {}, vo = c.voice && typeof c.voice === "object" ? c.voice : {}, ha = +(c.homeAfter || 0), seg = (list, on, att) => `<div class="seg sm" style="flex-wrap:wrap">${list.map(([v, n]) => `<button class="${String(on) === String(v) ? "on" : ""}" data-s="adv|${att}|${v}">${n}</button>`).join("")}</div>`;
+      const q = c.quiet || {}, ha = +(c.homeAfter || 0), seg = (list, on, att) => `<div class="seg sm" style="flex-wrap:wrap">${list.map(([v, n]) => `<button class="${String(on) === String(v) ? "on" : ""}" data-s="adv|${att}|${v}">${n}</button>`).join("")}</div>`;
       body = sec("Screen behaviour", "for every user and device", row("Go back to Home", "when nobody touches the screen for a while, return to the Home page. Handy for wall panels and shared phones", seg([[0, "Never"], [1, "1 min"], [2, "2 min"], [5, "5 min"], [10, "10 min"], [30, "30 min"]], ha, "home"))) +
         sec("Quiet hours", "alerts still appear in the bell, but make no sound and show no pop-up",
           row("Quiet hours", "switch on to silence alerts at night", tg(!!q.on, `data-s="adv|qon|${q.on ? 0 : 1}"`)) +
           (q.on ? row("Starts at", "", seg([20, 21, 22, 23, 0].map((h) => [h, h + ":00"]), q.from == null ? 22 : q.from, "qfrom")) + row("Ends at", "", seg([5, 6, 7, 8, 9].map((h) => [h, "0" + h + ":00"]), q.to == null ? 7 : q.to, "qto")) +
             row("Critical alerts", "alarm, smoke, gas and leak alerts still sound during quiet hours", tg(q.crit !== false, `data-s="adv|qcrit|${q.crit !== false ? 0 : 1}"`)) : "")) +
-        sec("Voice assistant", "the microphone button at the top; say or type a command",
-          row("Voice assistant", "show the microphone button for everyone", tg(vo.on !== false, `data-s="adv|von|${vo.on !== false ? 0 : 1}"`)) +
-          (vo.on !== false ? row("Speak the answers", "read the answer aloud", tg(vo.speak !== false, `data-s="adv|vspeak|${vo.speak !== false ? 0 : 1}"`)) +
-            row("Ask Home Assistant", "commands Quint does not know go to the assistant of Home Assistant (an AI agent if you set one up there). It works for admins only, because it ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
-            row("Wake word", "the word to say before a command when the wake word is on in the voice window; one or more, separated by commas. Choose a distinctive word, speech recognition may mishear short ones", `<input type="text" data-vocfg="word" value="${E(vo.word || "")}" placeholder="quint, intellect" style="width:180px">`) +
-            row("Language", "of the speech, for example en-US or ar-SA. Empty uses the language of the browser", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) +
-            row("Assistant id", "optional: the id of the conversation agent in Home Assistant, empty uses the default one", `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) : "")) +
         sec("What normal users can do", "admins are never limited",
           row("Rearrange the home page", "hold a tile for 1 second and drag it", tg(!c.noArrange, 'data-s="flag|noArrange"')) +
           row("Change their own look", "background, room photos and tile size on their own device", tg(!c.noLook, 'data-s="flag|noLook"')) +
           row("Hide offline devices", "a device that stops answering disappears from their pages instead of showing as unavailable", tg(!!c.hideUnavail, 'data-s="flag|hideUnavail"')));
+    } else if (tab === "ai") {
+      const vo = c.voice && typeof c.voice === "object" ? c.voice : {}, on = vo.on !== false, wk = this._voWords(), AG = this._aiAgents || null, SR = !!this._voSR();
+      body = sec("Voice assistant", "the microphone button at the top: say or type a command",
+          row("Voice assistant", "show the microphone button for everyone", tg(on, `data-s="adv|von|${on ? 0 : 1}"`)) +
+          (on ? row("Speak the answers", "read the answer aloud", tg(vo.speak !== false, `data-s="adv|vspeak|${vo.speak !== false ? 0 : 1}"`)) +
+            row("Language", "of the speech, for example en-US or ar-SA. Empty uses the language of the browser", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) : "")) +
+        (on ? sec("Wake word", "say it before a command, for example: " + wk[0] + ", turn off the lights",
+          row("Wake words for everyone", "the default. One or more words, separated by commas, for example: quint, intellect, jarvis. A distinctive word works best, speech recognition may mishear short ones", `<input type="text" data-vocfg="word" value="${E(vo.word || "")}" placeholder="quint, intellect" style="width:200px">`) +
+          row("Wake word on this device", "only for this device; empty uses the words above. Everybody can set it in the voice window too", `<input type="text" data-voword="1" value="${E(this._voMyWord())}" placeholder="same as above" style="width:200px" autocomplete="off" autocapitalize="off">`) +
+          row("Listen on this device", SR ? "always listening while this panel is open and in front (Chrome and Edge)" : "this browser or app has no speech recognition, so the wake word is not available here", SR ? tg(this._voWakeOn(), 'data-vo="wake"') : "") +
+          row("Now listening for", "", "<b>" + E(wk.map((w) => '"' + w + '"').join(", ")) + "</b>")) +
+        sec("AI assistant", "commands Quint does not understand go to the assistant of Home Assistant. Set up an AI agent there (OpenAI, Google Gemini, Anthropic and others) and choose it here. No keys are stored in Quint",
+          row("Ask the assistant", "when Quint does not know a command, ask the assistant. Works for admins only, because the assistant ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
+          (vo.ha !== false ? row("Assistant", AG ? (AG.length ? AG.length + " found in Home Assistant" : "none found: add a conversation integration in Home Assistant") : "press Load to see the assistants of Home Assistant; empty uses the default one",
+              (AG && AG.length ? `<select data-vocfg="agent" style="width:220px"><option value="">Default assistant</option>${AG.map((a) => `<option value="${E(a.id)}" ${vo.agent === a.id ? "selected" : ""}>${E(a.name || a.id)}</option>`).join("")}</select>` : `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) + `<button class="sbtn" data-s="aiagents|1">Load</button>`) +
+            row("Try it", "sends this sentence to the assistant and shows its answer", `<input type="text" data-aitest="1" value="${E(this._aiTestQ || "What can you do?")}" style="width:200px"><button class="sbtn" data-s="aitest|1">Ask</button>`) + (this._aiTestA ? `<div class="lbl" style="padding:2px 4px 10px">${E(this._aiTestA)}</div>` : "") : "")) : "");
     } else if (tab === "health") {
       const h = this._health();
       body = sec("Offline devices", h.off.length ? h.off.length + " not answering" : "all answering", (h.off.map((x) => row(E(x.name), `${x.room ? E(x.room) + " · " : ""}${x.since ? "offline for " + x.since + " · " : ""}${E(x.id)}`, `<button class="sbtn" data-s="hhide|${E(x.id)}">Hide</button>`)).join("") || '<div class="lbl" style="padding:6px 4px 12px">Everything is answering.</div>') + '<div class="lbl" style="padding:8px 4px 4px">Hide removes a device from every page. Save to keep it.</div>') +
