@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.114.0";
+const VER = "1.115.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -222,7 +222,133 @@ function roomArt(name, kind) {
   return (ART_MEMO[k] = "data:image/svg+xml;utf8," + encodeURIComponent(svg).replace(/'/g, "%27"));
 }
 
+/* ---------- voice commands: understands what was said (no network, no AI service needed) ---------- */
+const VO_NUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
+const VO_TYPES = {   /* the words that name a kind of device */
+  lights: ["light", "lights", "lamp", "lamps", "lighting", "bulb", "bulbs", "spot", "spots", "led", "leds", "downlight", "downlights", "chandelier"],
+  shades: ["shade", "shades", "blind", "blinds", "curtain", "curtains", "shutter", "shutters", "cover", "covers", "roller", "rollers", "drape", "drapes", "awning", "awnings"],
+  climate: ["thermostat", "thermostats", "heating", "heater", "cooling", "ac", "aircon", "hvac", "fcu", "climate", "temperature", "radiator", "radiators", "underfloor"],
+  media: ["tv", "television", "music", "speaker", "speakers", "media", "radio", "player"],
+  switches: ["switch", "switches", "plug", "plugs", "socket", "sockets", "outlet", "outlets"],
+  fans: ["fan", "fans", "ventilation", "extractor"],
+};
+const VO_STOP = new Set(["the", "a", "an", "my", "our", "in", "on", "off", "of", "at", "to", "for", "and", "all", "every", "everything", "please", "it", "them", "that", "this", "those", "these", "here", "up", "down", "is", "are", "be", "by", "from", "with", "room", "rooms", "floor", "percent", "degrees", "degree", "set", "turn", "switch", "make", "put", "open", "close", "raise", "lower", "start", "stop", "dim", "brighten", "activate", "run", "scene", "mode"]);
+const voStem = (w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+function voNorm(t) {
+  t = String(t || "").toLowerCase().replace(/['’`]/g, "").replace(/%/g, " percent ").replace(/°/g, " degrees ").replace(/[^\p{L}\p{N}. ]+/gu, " ").replace(/\.(?!\d)/g, " ").replace(/(\d)\s*\.\s+/g, "$1 ");
+  const w = t.split(/\s+/).filter(Boolean), o = [];
+  for (let i = 0; i < w.length; i++) {
+    if (VO_NUM[w[i]] != null && !(w[i] === "one" && /^(light|lamp|shade|blind|curtain|more|of)/.test(w[i + 1] || ""))) {
+      let n = VO_NUM[w[i]];
+      if (n >= 20 && n < 100 && VO_NUM[w[i + 1]] != null && VO_NUM[w[i + 1]] > 0 && VO_NUM[w[i + 1]] < 10) n += VO_NUM[w[++i]];
+      o.push(String(n));
+    } else o.push(w[i]);
+  }
+  return o.join(" ").replace(/\b(hey|ok|okay) (quint|intellect)\b/g, " ").replace(/\b(quint|intellect)\b/g, " ")
+    .replace(/\b(please|kindly|just|now|for me|can you|could you|would you|will you|i want you to|i want to|i would like to|i d like to|i need you to|go ahead and|lets|let us|thanks|thank you)\b/g, " ").replace(/\s+/g, " ").trim();
+}
+/* ctx: { rooms: [{id,name}], targets: [{id,name,room,type,src}], scenes: [{key,name}], room: id of the room on screen, pending } */
+function voiceParse(text, ctx) {
+  const s = voNorm(text); if (!s) return { kind: "none" };
+  const tok = s.split(" "), tset = new Set(tok.map(voStem)), has = (re) => re.test(s);
+  const rooms = ctx.rooms || [], targets = ctx.targets || [];
+  const typeOf = (w) => Object.keys(VO_TYPES).find((k) => VO_TYPES[k].includes(w));
+  const typeWords = new Set([].concat(...Object.values(VO_TYPES)).map(voStem));
+  /* locks, doors, garage and alarms are never operated by voice */
+  if (has(/\b(unlock|lock|garage|gate|alarm|arm|disarm|siren|front door|back door)\b/) && !targets.some((t) => voName(t).every((x) => tset.has(x)) && voName(t).length > 1)) return { kind: "blocked", say: "For safety I do not operate locks, doors, the garage or the alarm by voice." };
+  const numM = /\b(\d{1,3}(?:\.\d)?)\b/.exec(s), num = numM ? +numM[1] : null;
+  /* a scene */
+  const scWord = has(/\b(scene|mode|activate|run|play|apply|trigger|launch|start|enable)\b/) || has(/\b(turn on|switch on)\b/), sc = (ctx.scenes || []).map((x) => ({ x, n: voName(x) })).filter((o) => o.n.length && o.n.every((w) => tset.has(w)));
+  const scBest = sc.sort((a, b) => b.n.length - a.n.length)[0];
+  /* the room(s) named: every word of its name, or its main word ("bedroom" finds "Master Bedroom" and "Kids Bedroom") */
+  const GEN = new Set(["room", "floor", "area", "zone", "space"]), head = (r) => { const n = voName(r).filter((w) => !GEN.has(w)); return n[n.length - 1] || voName(r)[0]; };
+  const full = rooms.filter((r) => voName(r).length && voName(r).every((w) => tset.has(w)));
+  const rms = full.length ? [full.sort((a, b) => voName(b).length - voName(a).length)[0]] : rooms.filter((r) => voName(r).length && tset.has(head(r)));
+  const rm = rms[0], rmIds = new Set(rms.map((r) => r.id));
+  if (scBest && (scWord || has(/\bscene\b/)) && !(rm && scBest.n.length <= voName(rm).length && !has(/\bscene\b/) && targets.some((t) => rmIds.has(t.room) && voName(t).length && voName(t).every((w) => tset.has(w))))) return { kind: "scene", scene: scBest.x, say: "Scene " + scBest.x.name };
+  /* what to do */
+  let act = null;
+  if (has(/\boff\b/) || has(/\b(disable|deactivate|extinguish|kill)\b/)) act = "off";
+  else if (has(/\b(close|lower|shut|drop)\b/)) act = "close";
+  else if (has(/\b(open|raise|lift)\b/)) act = "open";
+  else if (has(/\bon\b/) || has(/\b(start|enable|activate|light up|power up)\b/)) act = "on";
+  else if (has(/\b(stop|halt)\b/)) act = "stop";
+  else if (has(/\bpause\b/)) act = "pause";
+  else if (has(/\b(play|resume)\b/)) act = "play";
+  else if (has(/\btoggle\b/)) act = "toggle";
+  const dimW = has(/\b(dim|dimmer|darker|lower the brightness)\b/), briW = has(/\b(brighten|brighter|full brightness|maximum|max|brightness)\b/);
+  const rel = has(/\b(warmer|hotter|increase|raise|higher|up)\b/) && has(/\b(temperature|heating|thermostat|warmer|hotter)\b/) ? 1 : has(/\b(cooler|colder|decrease|lower|reduce|down)\b/) && has(/\b(temperature|cooling|thermostat|cooler|colder)\b/) ? -1 : 0;
+  let types = [...new Set(tok.map(voStem).concat(tok).map(typeOf).filter(Boolean))];
+  if (has(/\bfan coil\b/)) types = types.filter((x) => x !== "fans").concat(types.includes("climate") ? [] : ["climate"]);
+  if (has(/\beverything\b/) && !types.length) types = ["lights"];
+  const all = has(/\b(all|every|everything|whole house|entire house|everywhere)\b/);
+  const pron = has(/\b(it|them|that|those|these)\b/) && !types.length;
+  /* a named device ("desk lamp", "island light") */
+  const roomToks = (id) => { const r = rooms.find((z) => z.id === id); return r ? voName(r) : []; };
+  const distinct = (t) => voName(t).filter((w) => !VO_STOP.has(w) && !typeWords.has(w) && !roomToks(t.room).includes(w) && !rooms.some((r) => voName(r).includes(w) && false));
+  let named = targets.map((t) => ({ t, d: distinct(t) })).filter((o) => o.d.length && o.d.every((w) => tset.has(w)));
+  if (types.length) named = named.filter((o) => types.includes(o.t.type));
+  if (named.length) { const mx = Math.max(...named.map((o) => o.d.length)); named = named.filter((o) => o.d.length === mx); if (rm && named.some((o) => rmIds.has(o.t.room))) named = named.filter((o) => rmIds.has(o.t.room)); }
+  /* a level (brightness, shade position) or a temperature */
+  const pct = has(/\bpercent\b/) || has(/\b(to|at)\s+\d/) || /^\d+$/.test(tok[tok.length - 1] || "");
+  const tempHit = (types.includes("climate") || named.some((o) => o.t.type === "climate")) && num != null && num >= 5 && num <= 35 && !has(/\bpercent\b/);
+  const mine = (ty) => (named.length ? named.map((o) => o.t) : targets).filter((t) => t.type === ty);
+  const pick = (ty) => {
+    if (named.length) return named.map((o) => o.t).filter((t) => !ty || t.type === ty);
+    let L = targets.filter((t) => t.type === ty);
+    if (rm) L = L.filter((t) => rmIds.has(t.room)); else if (!all && ctx.room) L = L.filter((t) => t.room === ctx.room);
+    return L;
+  };
+  const roomName = (id) => (rooms.find((r) => r.id === id) || {}).name || "";
+  const needRoom = !rm && !all && !named.length && !ctx.room;
+  /* answering the question "which room?" */
+  if (ctx.pending && !act && !types.length && !tempHit) {
+    const p = ctx.pending;
+    if (rm || all) { const T = p.types.flatMap((ty) => targets.filter((t) => t.type === ty && (all || rmIds.has(t.room))).map((t) => (p.act ? { ...t, _act: ty === "shades" && (p.act === "on" || p.act === "off") ? (p.act === "on" ? "open" : "close") : p.act } : t))); if (!T.length) return { kind: "ask", question: "I found nothing like that in " + (rm ? rm.name : "there") + ". Which other room? Or say all.", pending: p }; return { ...p, kind: p.kind, targets: T, room: rm && !all ? rm.id : "", say: "" }; }
+  }
+  if (rel && !act || (rel && /\b(temperature|thermostat)\b/.test(s) && !has(/\b(open|close)\b/))) {
+    const T = pick("climate"); if (!T.length) return { kind: "none", say: "I did not find a thermostat" + (rm ? " in " + rm.name : "") + "." };
+    return { kind: "temp", delta: num && /\bby\b/.test(s) ? rel * num : rel, targets: T, room: rm ? rm.id : "" };
+  }
+  if (tempHit && (has(/\b(set|change|make|put|to|at)\b/) || act == null)) {
+    const T = pick("climate"); if (!T.length) return { kind: "none", say: "I did not find a thermostat" + (rm ? " in " + rm.name : "") + "." };
+    return { kind: "temp", value: num, targets: T, room: rm ? rm.id : "" };
+  }
+  if (num != null && pct && (has(/\b(set|dim|brighten|make|change|to|at)\b/)) && !tempHit && (types.includes("lights") || types.includes("shades") || named.length)) {
+    const ty = types.includes("shades") && !types.includes("lights") ? "shades" : named.length ? named[0].t.type : "lights";
+    if (ty === "lights" || ty === "shades") { const T = pick(ty); if (needRoom) return { kind: "ask", question: "Which room? Or say all " + ty + ".", pending: { kind: "level", level: Math.max(0, Math.min(100, num)), types: [ty] } }; return T.length ? { kind: "level", level: Math.max(0, Math.min(100, num)), type: ty, targets: T, room: rm ? rm.id : "" } : { kind: "none", say: "I did not find any " + ty + (rm ? " in " + rm.name : "") + "." }; }
+  }
+  if ((dimW || briW) && !act) {
+    const ty = "lights", T = pick(ty), lv = dimW ? 30 : 100;
+    if (needRoom) return { kind: "ask", question: "Which room? Or say all lights.", pending: { kind: "level", level: lv, types: [ty] } };
+    return T.length ? { kind: "level", level: lv, type: ty, targets: T, room: rm ? rm.id : "" } : { kind: "none", say: "I did not find any lights." };
+  }
+  if (!act) return pron && ctx.last ? { kind: "none" } : { kind: "none" };
+  /* on / off / open / close of a kind of device */
+  let ts = named.length ? [...new Set(named.map((o) => o.t.type))] : types;
+  if (!ts.length && pron && ctx.last) return { kind: "act", act, targets: ctx.last.filter((t) => targets.some((x) => x.id === t.id)), room: "", last: true };
+  if (!ts.length && rm) ts = ["lights"];
+  if (!ts.length) return { kind: "none" };
+  const A = { on: { shades: "open", media: "on" }, off: { shades: "close" }, open: {}, close: {} };
+  let T = [];
+  for (const ty of ts) {
+    let a = act; if (ty === "shades" && (a === "on" || a === "off")) a = a === "on" ? "open" : "close";
+    if (ty !== "shades" && (a === "open" || a === "close")) { if (ty === "lights" || ty === "climate") continue; a = a === "open" ? "on" : "off"; }
+    if (ty !== "media" && (a === "pause" || a === "play")) continue;
+    if (ty !== "shades" && ty !== "media" && a === "stop") a = "off";
+    const L = pick(ty); T = T.concat(L.map((t) => ({ ...t, _act: a })));
+  }
+  if (!T.length) {
+    if (needRoom && ts.length) return { kind: "ask", question: "Which room? Or say all " + (ts[0] === "lights" ? "lights" : ts[0]) + ".", pending: { kind: "act", act, types: ts } };
+    return { kind: "none", say: "I did not find " + (ts.length ? ts.join(" or ") : "that") + (rm ? " in " + rm.name : "") + "." };
+  }
+  if (!named.length && !rm && !all && !ctx.room && T.length > 0 && needRoom) return { kind: "ask", question: "Which room? Or say all " + (ts[0] === "lights" ? "lights" : ts[0]) + ".", pending: { kind: "act", act, types: ts } };
+  return { kind: "act", act, targets: T, room: rm ? rm.id : named.length ? "" : all ? "" : ctx.room || "" };
+}
+function voName(x) { return String((x && x.name) || "").toLowerCase().replace(/['’`]/g, "").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean).map(voStem); }
+
 const CSS = `
+.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
 :host{display:block;--vh:100vh;height:var(--vh);overflow-y:auto;--ac:#e8c98f;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff6b6b;--mu:#9aa6bd;--tx:#eef1f6;--bd:rgba(255,255,255,.10);--cd:rgba(12,16,26,.55);--ta:.55;--tc:rgba(12,16,26,var(--ta));--tbd:rgba(255,255,255,calc(var(--ta) * .18));--serif:"Cormorant Garamond","Quint Serif",Georgia,"Times New Roman",serif;color:var(--tx);font-family:"Inter","Quint Sans",-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
 @supports (height:100dvh){:host{--vh:100dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1034,7 +1160,7 @@ class QuintDashboard extends HTMLElement {
     R.addEventListener("pointercancel", () => { if (!this._wup()) this._pcancel(); });
     R.addEventListener("input", (e) => this._input(e));
     R.addEventListener("touchmove", (e) => { if (this._mv && !this._mv.carry) e.preventDefault(); }, { passive: false });
-    R.addEventListener("keydown", (e) => { const t = e.composedPath()[0]; if (e.key === "Enter" && t && t.dataset && t.dataset.icsayin) { e.preventDefault(); this._icAct("saytxt|" + t.dataset.icsayin); } });
+    R.addEventListener("keydown", (e) => { const t = e.composedPath()[0]; if (e.key === "Enter" && t && t.dataset && t.dataset.voin !== undefined) { e.preventDefault(); this._voAct("send", {}); return; } if (e.key === "Enter" && t && t.dataset && t.dataset.icsayin) { e.preventDefault(); this._icAct("saytxt|" + t.dataset.icsayin); } });
     R.addEventListener("contextmenu", (e) => { if (this._hold || this._mv) e.preventDefault(); });
     R.addEventListener("load", (e) => { const t = e.target; if (t && t.classList && t.classList.contains("camx")) t.dataset.ok = "1"; }, true);
     R.addEventListener("error", (e) => { const t = e.target; if (t && t.classList && t.classList.contains("camx") && !this._camFb) { this._camFb = true; if (t.dataset.snap) t.src = t.dataset.snap; } if (t && t.classList && t.classList.contains("wallx") && t.dataset.wid) { (this._wallFb = this._wallFb || new Set()).add(t.dataset.wid); this._last = null; this._draw(true); } }, true);
@@ -1756,6 +1882,7 @@ class QuintDashboard extends HTMLElement {
     c.order = { ...(c.order || {}), ...(o.order || {}) };
     ["name", "title", "bg", "pills"].forEach((k) => { if (o[k]) c[k] = o[k]; });
     if (typeof o.credit === "string") c.credit = o.credit;
+    if (o.voice && typeof o.voice === "object") c.voice = { on: o.voice.on !== false, speak: o.voice.speak !== false, ha: o.voice.ha !== false, lang: String(o.voice.lang || "").slice(0, 20), agent: String(o.voice.agent || "").slice(0, 60) };
     if (o.snd && typeof o.snd === "object") c.snd = { cam: o.snd.cam !== false, tile: o.snd.tile === true };
     if (Array.isArray(o.hlist)) c.hlist = o.hlist.filter((x) => typeof x === "string");
     else if (o.hlay && Array.isArray(o.hlay.l) && Array.isArray(o.hlay.r)) c.hlist = [...o.hlay.l, ...o.hlay.r].filter((x) => typeof x === "string");
@@ -2010,7 +2137,7 @@ class QuintDashboard extends HTMLElement {
     else if (a === "eng") { c.eng = v === "std" ? "std" : "auto"; this._haOff = false; this._haBad = new Set(); this._haOkN = 0; try { localStorage.removeItem("quint_haoff"); } catch (e) {} this._last = null; }
     else if (a === "clk") c.noClock = !c.noClock;
     else if (a === "flag" && ["noClock", "noScenes", "noWeather", "noRooms", "dflt", "lock", "noArrange", "noLook", "hideUnavail"].includes(v)) c[v] = !c[v];
-    else if (a === "adv") { const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), q = (c.quiet = c.quiet || {}); if (k === "home") c.homeAfter = [0, 1, 2, 5, 10, 30].includes(+x) ? +x : 0; else if (k === "qon") q.on = x === "1"; else if (k === "qfrom") q.from = +x; else if (k === "qto") q.to = +x; else if (k === "qcrit") q.crit = x === "1"; }
+    else if (a === "adv") { const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), q = (c.quiet = c.quiet || {}); if (k === "home") c.homeAfter = [0, 1, 2, 5, 10, 30].includes(+x) ? +x : 0; else if (k === "qon") q.on = x === "1"; else if (k === "qfrom") q.from = +x; else if (k === "qto") q.to = +x; else if (k === "qcrit") q.crit = x === "1"; else if (k === "von" || k === "vspeak" || k === "vha") { const o = (c.voice = c.voice && typeof c.voice === "object" ? c.voice : {}); o[{ von: "on", vspeak: "speak", vha: "ha" }[k]] = x === "1"; } }
     else if (a === "ah") { if (this._autoAct(v) === false) return; }
     else if (a === "h3d") {
       const i = v.indexOf("|"), k = v.slice(0, i), x = v.slice(i + 1), o = (c.h3d = c.h3d || {}), d = H3D_DEF[k];
@@ -3277,7 +3404,7 @@ class QuintDashboard extends HTMLElement {
     window.addEventListener("popstate", this._pop);
   }
   _hOff() { this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; }
-  _ov() { return !!(this._cam || this._more || this._pers || this._nc || this._dlg || this._sd || this._dsh || this._kdOpen || this._kdImp || this._ktOpen || this._gpOpen || this._icOpen || this._spOpen || this._g2Open || this._icMsg || this._icSayOv); }
+  _ov() { return !!(this._cam || this._more || this._pers || this._nc || this._dlg || this._sd || this._dsh || this._kdOpen || this._kdImp || this._ktOpen || this._voOpen || this._gpOpen || this._icOpen || this._spOpen || this._g2Open || this._icMsg || this._icSayOv); }
   /* every open popup or window owns one history step, made while the person taps: the phone's back key then closes one window at a time and never leaves the app */
   _bkSync() {
     if (!this._hOn) return;
@@ -3288,7 +3415,7 @@ class QuintDashboard extends HTMLElement {
     } catch (e) {}
   }
   _ovClose() {
-    if (this._cam) { this._cam = null; this._camFb = false; } else if (this._more) this._more = false; else if (this._pers) this._pers = false; else if (this._nc) this._nc = false; else if (this._sd) this._sd = null; else if (this._dlg) this._dlg = null; else if (this._dsh) this._dsh = null; else if (this._kdOpen) this._kdOpen = false; else if (this._ktOpen) { this._ktOpen = false; this._ktD = null; } else if (this._kdImp) this._kdImp = null; else if (this._gpOpen) this._gpOpen = false; else if (this._icOpen) { this._icOpen = false; this._icDraft = null; } else if (this._spOpen) { this._spOpen = false; this._spD = null; } else if (this._g2Open) { this._g2Stop(); this._g2Open = null; } else if (this._icMsg) this._icMsg = null; else if (this._icSayOv) this._icSayOv = null;
+    if (this._cam) { this._cam = null; this._camFb = false; } else if (this._more) this._more = false; else if (this._pers) this._pers = false; else if (this._nc) this._nc = false; else if (this._sd) this._sd = null; else if (this._dlg) this._dlg = null; else if (this._dsh) this._dsh = null; else if (this._kdOpen) this._kdOpen = false; else if (this._ktOpen) { this._ktOpen = false; this._ktD = null; } else if (this._voOpen) { this._voClose(); } else if (this._kdImp) this._kdImp = null; else if (this._gpOpen) this._gpOpen = false; else if (this._icOpen) { this._icOpen = false; this._icDraft = null; } else if (this._spOpen) { this._spOpen = false; this._spD = null; } else if (this._g2Open) { this._g2Stop(); this._g2Open = null; } else if (this._icMsg) this._icMsg = null; else if (this._icSayOv) this._icSayOv = null;
     this._draw(true);
   }
   /* for an app of your own: window.quintBack() takes one step back inside Quint and answers true; false means Quint is at its start, so the app may close */
@@ -3319,7 +3446,7 @@ class QuintDashboard extends HTMLElement {
   _click(e) {
     if (this._mv && this._mv.carry) return this._carryClick(e);
     if (this._sup && Date.now() < this._sup) return;
-    const t = e.composedPath().find((n) => n.dataset && (n.dataset.go || n.dataset.kx || n.dataset.kd || n.dataset.kdov || n.dataset.ktov || n.dataset.gpov || n.dataset.icsov || n.dataset.icmov || n.dataset.g2ov || n.dataset.spov || n.dataset.icov || n.dataset.grp || n.dataset.sa || n.dataset.sp || n.dataset.sx || n.dataset.ab || n.dataset.more || n.dataset.md || n.dataset.dsh || n.dataset.act || n.dataset.tog || n.dataset.cc || n.dataset.tpl || n.dataset.s || n.dataset.cam || n.dataset.sc !== undefined || n.dataset.ic || n.dataset.pers || n.dataset.h3d || n.dataset.pic || n.dataset.pin || n.dataset.more || n.dataset.ntf || n.dataset.pb || n.dataset.pick || n.dataset.rimgb || n.dataset.um || n.dataset.out));
+    const t = e.composedPath().find((n) => n.dataset && (n.dataset.go || n.dataset.kx || n.dataset.kd || n.dataset.kdov || n.dataset.ktov || n.dataset.vo || n.dataset.voov || n.dataset.gpov || n.dataset.icsov || n.dataset.icmov || n.dataset.g2ov || n.dataset.spov || n.dataset.icov || n.dataset.grp || n.dataset.sa || n.dataset.sp || n.dataset.sx || n.dataset.ab || n.dataset.more || n.dataset.md || n.dataset.dsh || n.dataset.act || n.dataset.tog || n.dataset.cc || n.dataset.tpl || n.dataset.s || n.dataset.cam || n.dataset.sc !== undefined || n.dataset.ic || n.dataset.pers || n.dataset.h3d || n.dataset.pic || n.dataset.pin || n.dataset.more || n.dataset.ntf || n.dataset.pb || n.dataset.pick || n.dataset.rimgb || n.dataset.um || n.dataset.out));
     if (!t) return;
     const d = t.dataset;
     if (d.grp) { const i = d.grp.indexOf("|"); return this._grpDo(d.grp.slice(0, i), d.grp.slice(i + 1)); }
@@ -3337,6 +3464,8 @@ class QuintDashboard extends HTMLElement {
     if (d.spov) { if (d.spov === "bg" && e.composedPath()[0] !== t) return; this._spOpen = false; this._spD = null; return this._draw(true); }
     if (d.icov) { if (d.icov === "bg" && e.composedPath()[0] !== t) return; this._icOpen = false; this._icDraft = null; return this._draw(true); }
     if (d.gpov) { if (d.gpov === "bg" && e.composedPath()[0] !== t) return; this._gpOpen = false; return this._draw(true); }
+    if (d.voov) { if (d.voov === "bg" && e.composedPath()[0] !== t) return; this._voClose(); return this._draw(true); }
+    if (d.vo) { this._voAct(d.vo, d); return; }
     if (d.ktov) { if (d.ktov === "bg" && e.composedPath()[0] !== t) return; this._ktOpen = false; this._ktD = null; return this._draw(true); }
     if (d.kdov) { if (d.kdov === "bg" && e.composedPath()[0] !== t) return; this._kdOpen = false; this._kdImp = null; return this._draw(true); }
     if (d.kd) { const [id, fn, ...v] = d.kd.split("|"); return this._kdSet(id, fn, v.join("|")); }
@@ -3515,6 +3644,7 @@ class QuintDashboard extends HTMLElement {
       this._c.thermo = { ...(this._c.thermo || {}), cond: m }; this._save(); this._last = null; this._draw(true); return;
     }
     if (adm && d.thl) { const th = (this._c.thermo = { ...(this._c.thermo || {}) }); th.names = { ...(th.names || {}), [d.thl]: t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 20) }; this._save(); this._draw(true); return; }
+    if (adm && d.vocfg) { const o = (this._c.voice = this._c.voice && typeof this._c.voice === "object" ? this._c.voice : {}); o[d.vocfg === "agent" ? "agent" : "lang"] = t.value.trim().replace(/[^A-Za-z0-9_.\-]/g, "").slice(0, 60); this._save(); return; }
     if (adm && d.svct) { this._c.svcTitle = this._c.svcTitle || {}; this._c.svcTitle[d.svct] = t.value.trim().replace(/['"<>\\&]/g, "").slice(0, 24); this._save(); this._draw(true); return; }
     if (d.kds) { const [id, fn] = d.kds.split("|"); this._kdSet(id, fn, fn === "pos" ? 100 - +t.value : +t.value); return; }
     if (d.slider) { const [dom, srv, key, div] = d.slider.split("|"); this._h.callService(dom, srv, { entity_id: d.e, [key]: +t.value / +div }); }
@@ -4774,6 +4904,189 @@ class QuintDashboard extends HTMLElement {
     else if (d === "media_player" && a.volume_level != null) it.v = a.volume_level;
     else if (d === "fan" && a.percentage != null) it.p = a.percentage;
     return it;
+  }
+  /* ---------- voice assistant: say or type a command, Quint does it ---------- */
+  _voCfg() { const v = this._c && this._c.voice; return v && typeof v === "object" ? v : {}; }
+  _voOn() { return !!this._h && this._voCfg().on !== false; }
+  _voHa() { return this._voCfg().ha !== false && !this._perm() && !!(this._h && this._h.callWS); }   /* a person with limits never reaches Home Assistant's own assistant, which would ignore those limits */
+  _voSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+  _voLang() { return this._voCfg().lang || (navigator.language || "en-US"); }
+  _voClose() { this._voOpen = false; this._voStop(); try { speechSynthesis.cancel(); } catch (e) {} }
+  _voStop() { try { if (this._voRec) { this._voRec.onend = null; this._voRec.abort(); } } catch (e) {} this._voRec = null; this._voLis = false; }
+  /* everything a command may act on, already limited to what this person may see */
+  _voCtx() {
+    const S = this._h.states, rooms = this._rooms().map((r) => ({ id: r.id, name: r.name })), targets = [];
+    const TY = { lights: "lights", shades: "shades", climate: "climate", media: "media", switches: "switches", fans: "fans" };
+    Object.keys(TY).forEach((type) => {
+      let ids = []; try { ids = this._grpIds(type) || []; } catch (e) {}
+      ids.forEach((id) => { if (S[id] && S[id].state !== "unavailable") targets.push({ id, name: this._nm(id), room: this._roomOf(id) || "", type, src: "ha" }); });
+    });
+    ["lights", "shades", "switches"].forEach((type) => {
+      if ((type === "lights" || type === "shades") && !this._svOk(type)) return;
+      this._grpKd(type).forEach((d) => targets.push({ id: d.id, name: d.name || "KNX device", room: d.room || "", type, src: "kd" }));
+    });
+    if (this._svOk("climate")) this._ktList().filter((t) => this._rmOk(t.room || "")).forEach((t) => targets.push({ id: t.id, name: t.name || "Thermostat", room: t.room || "", type: "climate", src: "kt" }));
+    const scenes = this._scenes().map((s) => ({ key: s.key, name: s.nm }));
+    const v = this._v || {};
+    return { rooms, targets, scenes, room: v.p === "room" && v.room ? v.room : "", pending: this._voPend || null, last: this._voLast || null };
+  }
+  async _voSend(text) {
+    text = String(text || "").trim(); if (!text || !this._h) return;
+    const item = { q: text, a: "", ok: true, busy: true }; this._voHist = [...(this._voHist || []), item].slice(-6);
+    this._voText = ""; this._voLive = ""; this._last = null; this._draw(true);
+    let r;
+    try { r = await this._voRun(text); } catch (e) { r = { say: "That did not work: " + this._err(e, "error"), ok: false }; }
+    item.busy = false; item.a = r.say || "Done"; item.ok = r.ok !== false;
+    this._last = null; this._draw(true);
+    if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say);
+    setTimeout(() => { try { const b = this.shadowRoot.querySelector(".vohist"); if (b) b.scrollTop = b.scrollHeight; } catch (e) {} }, 30);
+  }
+  _voSpeak(t) {
+    try {
+      if (!window.speechSynthesis) return; speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(t)); u.lang = this._voLang(); speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  async _voRun(text) {
+    const ctx = this._voCtx(), p = voiceParse(text, ctx);
+    if (p.kind !== "ask") this._voPend = null;
+    if (p.kind === "blocked") return { say: p.say, ok: false };
+    if (p.kind === "ask") { this._voPend = p.pending; return { say: p.question }; }
+    if (p.kind === "none") {
+      if (p.say) return { say: p.say, ok: false };
+      if (this._voHa()) return this._voAsk(text);
+      return { say: "I did not understand that. Try for example: turn off the kitchen lights.", ok: false };
+    }
+    if (p.kind === "scene") {
+      const sc = this._scenes().find((s) => s.key === p.scene.key); if (!sc) return { say: "I did not find that scene.", ok: false };
+      if (sc.mine) this._applyScene(sc.mine); else await this._h.callService("scene", "turn_on", { entity_id: sc.ha });
+      return { say: "Scene " + sc.nm + " is on." };
+    }
+    return this._voExec(p);
+  }
+  /* what Home Assistant's own assistant (or an AI agent set up there) answers when Quint does not know the command */
+  async _voAsk(text) {
+    const o = this._voCfg(), msg = { type: "conversation/process", text, language: (this._voLang() || "en").split("-")[0] };
+    if (o.agent) msg.agent_id = o.agent; if (this._voConv) msg.conversation_id = this._voConv;
+    try {
+      const r = await this._h.callWS(msg); if (r && r.conversation_id) this._voConv = r.conversation_id;
+      const sp = r && r.response && r.response.speech && r.response.speech.plain && r.response.speech.plain.speech;
+      return { say: sp || "Home Assistant had no answer.", ok: !(r && r.response && r.response.response_type === "error") };
+    } catch (e) { return { say: "Home Assistant's assistant did not answer: " + this._err(e, "error"), ok: false }; }
+  }
+  async _voExec(p) {
+    const H = this._h, cs = (d, s, x) => H.callService(d, s, x), S = H.states;
+    const T = (p.targets || []).filter((t, i, a) => a.findIndex((u) => u.src === t.src && u.id === t.id) === i);
+    if (!T.length) return { say: "I did not find anything to do that with.", ok: false };
+    const rn = p.room ? (this._rooms().find((r) => r.id === p.room) || {}).name : "";
+    const fix = (t) => { let a = t._act || p.act; if (t.type === "shades" && (a === "on" || a === "off")) a = a === "on" ? "open" : "close"; return a; };
+    const by = {}, kx = [], kt = [], res = {}; let n = 0;
+    const note = (type, a) => { const k = type + "|" + a; res[k] = (res[k] || 0) + 1; n++; };
+    if (p.kind === "act") {
+      T.forEach((t) => {
+        const a = fix(t);
+        if (t.src === "ha") {
+          const dom = { lights: "light", switches: "switch", fans: "fan", shades: "cover", media: "media_player", climate: "climate" }[t.type];
+          const sv = { on: "turn_on", off: "turn_off", toggle: "toggle", open: "open_cover", close: "close_cover", stop: "stop_cover", pause: "media_pause", play: "media_play" }[a]; if (!dom || !sv) return;
+          if (t.type === "shades" && !["open_cover", "close_cover", "stop_cover"].includes(sv)) return;
+          if (t.type !== "shades" && ["open_cover", "close_cover", "stop_cover"].includes(sv)) return;
+          if (["pause", "play"].includes(a) && t.type !== "media") return;
+          if (t.type === "climate" && !["turn_on", "turn_off"].includes(sv)) return;
+          const k = dom + "|" + sv; (by[k] = by[k] || []).push(t.id); note(t.type, a);
+        } else if (t.src === "kd") {
+          const d = this._kdList().find((x) => x.id === t.id); if (!d) return; const w = (fn) => !!((d.s || {})[fn] || {}).w;
+          if (t.type === "shades") { if (a === "stop" && w("stop")) kx.push([t.id, "stop", 1, t.type, a]); else if (a === "open" && w("move")) kx.push([t.id, "move", 0, t.type, a]); else if (a === "close" && w("move")) kx.push([t.id, "move", 1, t.type, a]); }
+          else if (a === "on" || a === "off") { if (w("sw")) kx.push([t.id, "sw", a === "on" ? 1 : 0, t.type, a]); else if (w("dim")) kx.push([t.id, "dim", a === "on" ? 100 : 0, t.type, a]); }
+          else if (a === "toggle") { const cur = this._kdVal(d, "sw"); if (w("sw")) kx.push([t.id, "sw", cur ? 0 : 1, t.type, a]); }
+        } else if (t.src === "kt") {
+          if (a === "on" || a === "off") kt.push([t.id, "onoff", a === "on" ? 1 : 0, t.type, a]);
+        }
+      });
+    } else if (p.kind === "level") {
+      T.forEach((t) => {
+        const L = p.level;
+        if (t.src === "ha") {
+          if (t.type === "lights") { if (L <= 0) (by["light|turn_off"] = by["light|turn_off"] || []).push(t.id); else (by["light|turn_on|" + L] = by["light|turn_on|" + L] || []).push(t.id); note("lights", "level"); }
+          else if (t.type === "shades") { (by["cover|set_cover_position|" + L] = by["cover|set_cover_position|" + L] || []).push(t.id); note("shades", "level"); }
+        } else if (t.src === "kd") {
+          const d = this._kdList().find((x) => x.id === t.id); if (!d) return; const w = (fn) => !!((d.s || {})[fn] || {}).w;
+          if (t.type === "lights" && w("dim")) { kx.push([t.id, "dim", L, "lights", "level"]); }
+          else if (t.type === "lights" && w("sw")) { kx.push([t.id, "sw", L > 0 ? 1 : 0, "lights", "level"]); }
+          else if (t.type === "shades" && w("pos")) { kx.push([t.id, "pos", 100 - L, "shades", "level"]); }
+          else if (t.type === "shades" && w("move")) { kx.push([t.id, "move", L >= 50 ? 0 : 1, "shades", "level"]); }
+        }
+      });
+    } else if (p.kind === "temp") {
+      T.forEach((t) => {
+        if (t.src === "ha") {
+          const s = S[t.id]; if (!s) return; const a = s.attributes || {}, mn = a.min_temp != null ? +a.min_temp : 5, mx = a.max_temp != null ? +a.max_temp : 35;
+          const cur = a.temperature != null ? +a.temperature : a.current_temperature != null ? +a.current_temperature : 21;
+          let v = p.value != null ? p.value : cur + p.delta; v = Math.round(Math.max(mn, Math.min(mx, v)) * 10) / 10;
+          (by["climate|set_temperature|" + v] = by["climate|set_temperature|" + v] || []).push(t.id); note("climate", "temp");
+        } else if (t.src === "kt") {
+          const k = this._ktList().find((x) => x.id === t.id); if (!k) return; const lim = this._ktLim(k), cur = this._ktVal(k, "target");
+          let v = p.value != null ? p.value : (cur == null ? 21 : cur) + p.delta; v = Math.round(Math.max(lim.mn, Math.min(lim.mx, v)) * 100) / 100;
+          kt.push([t.id, "target", v, "climate", "temp"]);
+        }
+      });
+    }
+    let bad = "";
+    for (const k of Object.keys(by)) {
+      const [dom, sv, x] = k.split("|"), ids = by[k], d = x != null ? (dom === "light" ? { brightness_pct: +x } : dom === "cover" ? { position: +x } : { temperature: +x }) : {};
+      try { for (let i = 0; i < ids.length; i += 100) await cs(dom, sv, { entity_id: ids.slice(i, i + 100), ...d }); } catch (e) { bad = this._err(e, "some devices did not answer"); }
+    }
+    for (const [id, fn, v, ty, a] of kx) { await this._kdSet(id, fn, fn === "pos" ? v : v); note(ty, a); }
+    for (const [id, fn, v, ty, a] of kt) { await this._kxSet(id, fn, v); note(ty, a); }
+    this._voLast = T.slice(0, 40);
+    if (!n) return { say: "I could not do that with " + (p.kind === "act" ? "these devices." : "that."), ok: false };
+    if (bad) return { say: "Some devices did not answer: " + bad, ok: false };
+    const NM = { lights: ["light", "lights"], shades: ["shade", "shades"], climate: ["thermostat", "thermostats"], media: ["media player", "media players"], switches: ["switch", "switches"], fans: ["fan", "fans"] };
+    const VB = { on: "on", off: "off", open: "open", close: "closed", stop: "stopped", toggle: "toggled", pause: "paused", play: "playing" };
+    const part = Object.keys(res).map((k) => {
+      const [ty, a] = k.split("|"), c = res[k], nm = NM[ty][c === 1 ? 0 : 1];
+      if (a === "level") return nm === "shade" || nm === "shades" ? c + " " + nm + " at " + p.level + " percent" : c + " " + nm + " at " + p.level + " percent";
+      if (a === "temp") return c + " " + nm + (p.value != null ? " set to " + p.value + " degrees" : p.delta > 0 ? " warmer" : " cooler");
+      return c + " " + nm + " " + VB[a];
+    });
+    return { say: "Done: " + part.join(", ") + (rn ? " in " + rn : "") + "." };
+  }
+  _voAct(a, d) {
+    if (a === "open") {
+      this._more = false; this._voOpen = true; this._voText = ""; this._voLive = ""; this._voPend = null; this._last = null; this._draw(true);
+      return;
+    }
+    if (a === "close") { this._voClose(); return this._draw(true); }
+    if (a === "send") { const i = this.shadowRoot.querySelector("[data-voin]"), t = (i && i.value) || this._voText || ""; if (i) i.value = ""; return this._voSend(t); }
+    if (a === "chip") return this._voSend(d.vt || "");
+    if (a === "clear") { this._voHist = []; this._voPend = null; this._voLast = null; this._voConv = null; this._last = null; return this._draw(true); }
+    if (a === "mic") {
+      if (this._voLis) { this._voStop(); this._last = null; return this._draw(true); }
+      const SR = this._voSR(); if (!SR) { this._voErr = "This browser or app cannot listen. Type the command, or use the microphone key of your keyboard."; this._last = null; return this._draw(true); }
+      try { speechSynthesis.cancel(); } catch (e) {}
+      const r = new SR(); this._voRec = r; r.lang = this._voLang(); r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+      let fin = "";
+      r.onresult = (e) => { let tx = ""; for (let i = 0; i < e.results.length; i++) { tx += e.results[i][0].transcript; if (e.results[i].isFinal) fin = tx; } this._voLive = tx; this._voUpd(); };
+      r.onerror = (e) => { this._voErr = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is not allowed. Allow it for this site in the browser or app settings, or type the command." : e.error === "no-speech" ? "I heard nothing. Tap the microphone and try again." : e.error === "network" ? "Speech recognition needs the internet in this browser. Type the command instead." : e.error === "aborted" ? "" : "Could not listen (" + e.error + "). Type the command instead."; this._voLis = false; this._voRec = null; this._last = null; this._draw(true); };
+      r.onend = () => { const tx = fin || this._voLive || ""; this._voLis = false; this._voRec = null; this._voLive = ""; this._last = null; this._draw(true); if (tx.trim()) this._voSend(tx); };
+      this._voErr = ""; this._voLive = ""; this._voLis = true;
+      try { r.start(); } catch (e) { this._voLis = false; this._voRec = null; this._voErr = "Could not start the microphone. Type the command instead."; }
+      this._last = null; this._draw(true); return;
+    }
+  }
+  _voUpd() { const e = this.shadowRoot.querySelector(".volive"); if (e) e.textContent = this._voLive || "Listening…"; }
+  _voSheet() {
+    if (!this._voOpen) return "";
+    const E = (x) => this._esc(x), SR = !!this._voSR(), H = this._voHist || [], lis = !!this._voLis, o = this._voCfg();
+    const ex = ["Turn off the kitchen lights", "Close all shades", "Set the living room to 22 degrees", "Dim the bedroom lights to 30 percent", "Make the bedroom warmer"];
+    const sc = this._scenes().slice(0, 2).map((s) => "Activate " + s.nm);
+    const chips = [...ex.slice(0, 3), ...sc].map((t) => `<button class="vochip" data-vo="chip" data-vt="${E(t)}">${E(t)}</button>`).join("");
+    return `<div class="ov" data-voov="bg"><div class="dlg vodlg"><div class="shd"><span>Voice assistant</span><button class="ib2" data-vo="close" title="Close">✕</button></div>
+      <div class="vohist">${H.length ? H.map((h) => `<div class="voq">${E(h.q)}</div><div class="voa ${h.ok ? "" : "bad"}">${h.busy ? "…" : E(h.a)}</div>`).join("") : `<div class="vohelp">Say or type what you want, for example:</div><div class="vochips">${chips}</div>`}</div>
+      ${this._voErr ? `<div class="voerr">${E(this._voErr)}</div>` : ""}
+      <div class="vomic"><button class="vobtn ${lis ? "on" : ""}" data-vo="mic" title="${SR ? (lis ? "Stop" : "Speak") : "Speech recognition is not available here"}" ${SR ? "" : "disabled"}>${MIC_I}</button><div class="volive">${lis ? E(this._voLive || "Listening…") : SR ? "Tap the microphone and speak" : "Speech input is not available here: type below"}</div></div>
+      <div class="voin"><input type="text" data-voin="1" placeholder="Type a command" autocomplete="off" enterkeyhint="send" value="${E(this._voText || "")}"><button class="sbtn" data-vo="send">Send</button></div>
+      <div class="vofoot">${H.length ? '<button class="vochip" data-vo="clear">Clear</button>' : ""}<span>${this._voHa() ? "Not understood commands go to Home Assistant's assistant." : "Locks, doors, garage and alarm are never operated by voice."}</span></div>
+    </div></div>`;
   }
   _applyScene(sc) {
     const cs = (d, sv, x) => this._h.callService(d, sv, x);
@@ -6384,12 +6697,18 @@ class QuintDashboard extends HTMLElement {
           row("Start in this room", "a display for one room (the room's own 3D view)", sel("room", zones, o.room))) +
         sec("Reset", "", row("Standard 3D settings", "puts every look and tool setting back to the standard (the Home choice stays)", `<button class="sbtn" data-s="h3d|reset|1">Restore</button>`));
     } else if (tab === "adv") {
-      const q = c.quiet || {}, ha = +(c.homeAfter || 0), seg = (list, on, att) => `<div class="seg sm" style="flex-wrap:wrap">${list.map(([v, n]) => `<button class="${String(on) === String(v) ? "on" : ""}" data-s="adv|${att}|${v}">${n}</button>`).join("")}</div>`;
+      const q = c.quiet || {}, vo = c.voice && typeof c.voice === "object" ? c.voice : {}, ha = +(c.homeAfter || 0), seg = (list, on, att) => `<div class="seg sm" style="flex-wrap:wrap">${list.map(([v, n]) => `<button class="${String(on) === String(v) ? "on" : ""}" data-s="adv|${att}|${v}">${n}</button>`).join("")}</div>`;
       body = sec("Screen behaviour", "for every user and device", row("Go back to Home", "when nobody touches the screen for a while, return to the Home page. Handy for wall panels and shared phones", seg([[0, "Never"], [1, "1 min"], [2, "2 min"], [5, "5 min"], [10, "10 min"], [30, "30 min"]], ha, "home"))) +
         sec("Quiet hours", "alerts still appear in the bell, but make no sound and show no pop-up",
           row("Quiet hours", "switch on to silence alerts at night", tg(!!q.on, `data-s="adv|qon|${q.on ? 0 : 1}"`)) +
           (q.on ? row("Starts at", "", seg([20, 21, 22, 23, 0].map((h) => [h, h + ":00"]), q.from == null ? 22 : q.from, "qfrom")) + row("Ends at", "", seg([5, 6, 7, 8, 9].map((h) => [h, "0" + h + ":00"]), q.to == null ? 7 : q.to, "qto")) +
             row("Critical alerts", "alarm, smoke, gas and leak alerts still sound during quiet hours", tg(q.crit !== false, `data-s="adv|qcrit|${q.crit !== false ? 0 : 1}"`)) : "")) +
+        sec("Voice assistant", "the microphone button at the top; say or type a command",
+          row("Voice assistant", "show the microphone button for everyone", tg(vo.on !== false, `data-s="adv|von|${vo.on !== false ? 0 : 1}"`)) +
+          (vo.on !== false ? row("Speak the answers", "read the answer aloud", tg(vo.speak !== false, `data-s="adv|vspeak|${vo.speak !== false ? 0 : 1}"`)) +
+            row("Ask Home Assistant", "commands Quint does not know go to the assistant of Home Assistant (an AI agent if you set one up there). It works for admins only, because it ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
+            row("Language", "of the speech, for example en-US or ar-SA. Empty uses the language of the browser", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) +
+            row("Assistant id", "optional: the id of the conversation agent in Home Assistant, empty uses the default one", `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) : "")) +
         sec("What normal users can do", "admins are never limited",
           row("Rearrange the home page", "hold a tile for 1 second and drag it", tg(!c.noArrange, 'data-s="flag|noArrange"')) +
           row("Change their own look", "background, room photos and tile size on their own device", tg(!c.noLook, 'data-s="flag|noLook"')) +
@@ -6748,14 +7067,14 @@ class QuintDashboard extends HTMLElement {
       const back = this._parentOf(V) || "";
       const hamb = !this._locked() && (this._narrow || localStorage.getItem("quint_full") === "1");
       const nU = this._nList().filter((x) => !x.read).length;
-      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
+      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
     } else {
       tabs = `<span class="tind" data-id="tind" data-ks="1"></span>` + pages.map((x) => tab(x[1] ? "act" : "", x[2], x[3], x[4], x[5])).join("");
     }
     const cr = this._credit(), adm = this._admin();
     const sy = this.scrollTop;
     const vk = JSON.stringify(V), changed = this._vk !== vk;
-    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
+    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
     if (html === this._last) { Object.values(this._lvc || {}).forEach((e) => (e.hass = this._h)); Object.values(this._h3el || {}).forEach((e) => (e.hass = this._h)); if (this._h3panel) this._h3panel.hass = this._h; if (this._h3dNeedsFit()) this._mountLv(); return; }
     this._last = html; this._vk = vk;
     const tpl = document.createElement("template");

@@ -3,3 +3,7 @@
 ## Your own Android app
 
 Building a WebView app around Quint? See [ANDROID_APP.md](ANDROID_APP.md) for the settings that give sound, the microphone and the right layout.
+
+## Voice assistant
+
+A microphone button at the top opens the voice assistant. Say or type a command such as "turn off the kitchen lights", "close all shades", "set the living room thermostat to 22", "dim the bedroom lights to 30 percent" or "activate Movie Night". Quint understands these commands itself (English, no cloud, no API key) for Home Assistant devices, KNX lights, shutters and thermostats. Commands it does not know are passed to the conversation agent of Home Assistant (an AI agent if you have set one up there), for admins only. Locks, doors, the garage and the alarm are never operated by voice. Switch it off or change the language in Settings, Advanced, Voice assistant. Speech recognition depends on the browser: Chrome and Edge have it, many app WebViews do not (typing and the keyboard microphone still work).
