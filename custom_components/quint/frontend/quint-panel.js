@@ -108,7 +108,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.117.0";
+const VER = "1.118.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -348,7 +348,7 @@ function voiceParse(text, ctx) {
 function voName(x) { return String((x && x.name) || "").toLowerCase().replace(/['’`]/g, "").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean).map(voStem); }
 
 const CSS = `
-.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.vowk{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.vowk b{display:block;font-size:13px}.vowk small{display:block;font-size:11px;opacity:.7;margin-top:2px}.vow{color:#7dffb0!important}.vow::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.gb.vow{position:relative}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
+.vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.vowk{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.vowk b{display:block;font-size:13px}.vowk small{display:block;font-size:11px;opacity:.7;margin-top:2px}.vow.wait{color:#ffd166!important}.vow.wait::after{background:#ffd166;box-shadow:0 0 6px #ffd166}.vow{color:#7dffb0!important}.vow::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.gb.vow{position:relative}.vost{font-size:11px;opacity:.75;margin:-6px 0 10px;overflow-wrap:anywhere}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
 :host{display:block;--vh:100vh;height:var(--vh);overflow-y:auto;--ac:#e8c98f;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff6b6b;--mu:#9aa6bd;--tx:#eef1f6;--bd:rgba(255,255,255,.10);--cd:rgba(12,16,26,.55);--ta:.55;--tc:rgba(12,16,26,var(--ta));--tbd:rgba(255,255,255,calc(var(--ta) * .18));--serif:"Cormorant Garamond","Quint Serif",Georgia,"Times New Roman",serif;color:var(--tx);font-family:"Inter","Quint Sans",-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
 @supports (height:100dvh){:host{--vh:100dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1788,7 +1788,7 @@ class QuintDashboard extends HTMLElement {
     ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.addEventListener(ev, this._actf, { passive: true, capture: true }));
     document.addEventListener("visibilitychange", this._visf);
     /* phones and the Home Assistant app only allow sound after a tap: the first touch switches the alert sound on */
-    this._auf = () => { this._audioUnlock(); this._camSndGesture(); };
+    this._auf = () => { this._audioUnlock(); this._camSndGesture(); if (this._voWakeOn() && !this._voWk) this._voWakeTick(true); };
     this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
     this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._voWakeTick(); }, 1000);
@@ -4921,43 +4921,65 @@ class QuintDashboard extends HTMLElement {
     const r = await this._voAsk(q); this._aiTestA = r.say; this._last = null; this._draw(true);
   }
   _voSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
-  _voLang() { return this._voCfg().lang || (navigator.language || "en-US"); }
+  _voLang() { return this._voCfg().lang || "en-US"; }   /* the built-in commands are English: the browser's own language (Arabic, German...) would not understand "Quint" or "lights" */
   _voClose() { this._voOpen = false; this._voStop(); try { speechSynthesis.cancel(); } catch (e) {} }
   /* ---------- wake word: say "Quint, turn off the lights" without touching the screen (this device, while the panel is open) ---------- */
   _voWakeOn() { try { return localStorage.getItem("quint_vowake") === "1"; } catch (e) { return false; } }
   _voMyWord() { try { return localStorage.getItem("quint_voword") || ""; } catch (e) { return ""; } }
-  _voWords() { const w = String(this._voMyWord() || this._voCfg().word || "quint, intellect").toLowerCase().split(",").map((x) => x.trim().replace(/[^\p{L}\p{N} ]+/gu, "").trim()).filter(Boolean); return w.length ? w : ["quint"]; }
+  _voWords() { const w = String(this._voMyWord() || this._voCfg().word || "quint, kwint, quinn, intellect").toLowerCase().split(",").map((x) => x.trim().replace(/[^\p{L}\p{N} ]+/gu, "").trim()).filter(Boolean); return w.length ? w : ["quint"]; }
   _voWakeSet(on) {
     try { if (on) localStorage.setItem("quint_vowake", "1"); else localStorage.removeItem("quint_vowake"); } catch (e) {}
-    this._voWakeErr = ""; if (!on) this._voWakeStop(); else this._voWkNext = 0;
+    this._voWakeErr = ""; this._voWkLast = ""; if (!on) this._voWakeStop(); else { this._voWkNext = 0; this._voWakeTick(true); }   /* started right inside the tap: some browsers allow the microphone only then */
     this._last = null; this._draw(true);
   }
   _voWakeStop() { try { if (this._voWk) { this._voWk.onend = null; this._voWk.onerror = null; this._voWk.abort(); } } catch (e) {} this._voWk = null; }
-  _voWakeTick() {
+  _voWakeRun() { return !!this._voWk || Date.now() - (this._voWkEnd || 0) < 3000; }
+  _voWakeTick(force) {
     const run = this._voWakeOn() && this._voOn() && !!this._voSR() && !!this._h && !document.hidden && !this._voLis && !this._voWakeErr;
-    if (!run) { if (this._voWk) this._voWakeStop(); return; }
-    if (this._voWk || Date.now() < (this._voWkNext || 0)) return;
-    const SR = this._voSR(); let r;
-    try { r = new SR(); r.lang = this._voLang(); r.continuous = true; r.interimResults = false; r.maxAlternatives = 1; } catch (e) { this._voWakeErr = "Could not start the microphone."; return; }
-    r.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) this._voHear(e.results[i][0].transcript); };
-    r.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is not allowed, so the wake word is off. Allow the microphone for this site and switch it on again."; try { localStorage.removeItem("quint_vowake"); } catch (x) {} this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
-    };
-    r.onend = () => { this._voWk = null; this._voWkNext = Date.now() + 700; };
-    this._voWk = r; this._voWkNext = Date.now() + 700;
-    try { r.start(); } catch (e) { this._voWk = null; this._voWkNext = Date.now() + 5000; }
+    if (!run) { if (this._voWk) this._voWakeStop(); }
+    else if (!this._voWk && (force || Date.now() >= (this._voWkNext || 0))) {
+      const SR = this._voSR(); let r;
+      try { r = new SR(); r.lang = this._voLang(); r.continuous = true; r.interimResults = true; r.maxAlternatives = 1; } catch (e) { this._voWakeErr = "Could not start the microphone."; r = null; }
+      if (r) {
+        r.onresult = (e) => {
+          this._voWkEnd = Date.now(); this._voWkLast = "";
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const tx = e.results[i][0].transcript; this._voHeard = tx; const el = this.shadowRoot.querySelector(".voheard"); if (el) el.textContent = '"' + tx + '"';
+            if (e.results[i].isFinal) this._voHear(tx);
+          }
+        };
+        r.onerror = (e) => {
+          if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is not allowed, so the wake word is off. Allow the microphone for this site (it needs https) and switch it on again."; try { localStorage.removeItem("quint_vowake"); } catch (x) {} this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
+          else if (e.error !== "no-speech" && e.error !== "aborted") this._voWkLast = e.error === "network" ? "network: the browser could not reach its speech service" : e.error === "audio-capture" ? "audio-capture: no microphone found" : e.error === "language-not-supported" ? "language-not-supported: change the language in Settings" : e.error;
+        };
+        r.onend = () => { this._voWk = null; this._voWkEnd = Date.now(); this._voWkNext = Date.now() + 700; };
+        this._voWk = r; this._voWkNext = Date.now() + 700; this._voWkEnd = Date.now();
+        try { r.start(); } catch (e) { this._voWk = null; this._voWkNext = Date.now() + 5000; this._voWkLast = "could not start: " + ((e && e.message) || e); }
+      }
+    }
+    const st = this._voWakeOn() && this._voWakeRun() ? 1 : 0; if (st !== this._voWkSt) { this._voWkSt = st; this._last = null; this._draw(true); }
+  }
+  /* the wake word in a sentence: at its start (after "hey", "ok"), also when the recognizer writes it a little differently */
+  _voWakeMatch(tx) {
+    const re = /[\p{L}\p{N}]+/gu, tk = []; let m; while ((m = re.exec(tx))) tk.push({ w: m[0].toLowerCase(), e: m.index + m[0].length });
+    const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+    for (const word of this._voWords()) {
+      const ps = word.split(/\s+/);
+      for (let i = 0; i < Math.min(tk.length, 3); i++) {
+        let ok = true; for (let j = 0; j < ps.length; j++) { const t = tk[i + j]; if (!t || !(t.w === ps[j] || (ps[j].length >= 7 && lev(t.w, ps[j]) <= 1))) { ok = false; break; } }
+        if (ok) return tk[i + ps.length - 1].e;
+      }
+    }
+    return -1;
   }
   /* a finished sentence from the always-on listener: act only after the wake word (or in the few seconds after the word alone) */
   _voHear(tx) {
     tx = String(tx || "").trim(); if (!tx || Date.now() < (this._voMute || 0)) return;
     if (this._voAwait && Date.now() < this._voAwait) { this._voAwait = 0; return this._voSend(tx); }
-    const low = tx.toLowerCase();
-    for (const w of this._voWords()) {
-      const m = new RegExp("(?:^|[^\\p{L}\\p{N}])(?:(?:hey|ok|okay)\\s+)?" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?![\\p{L}\\p{N}])", "u").exec(low); if (!m) continue;
-      const cmd = tx.slice(m.index + m[0].length).replace(/^[\s,.:;!?-]+/, "");
-      if (cmd) return this._voSend(cmd);
-      this._voAwait = Date.now() + 8000; this._voToast("Listening…"); if (this._voCfg().speak !== false) this._voSpeak("Yes?"); return;
-    }
+    const end = this._voWakeMatch(tx); if (end < 0) return;
+    const cmd = tx.slice(end).replace(/^[\s,.:;!?-]+/, "");
+    if (cmd) return this._voSend(cmd);
+    this._voAwait = Date.now() + 8000; this._voToast("Listening…"); if (this._voCfg().speak !== false) this._voSpeak("Yes?");
   }
   _voToast(t) { if (!this._voOpen) this._toast(t); }
   _voStop() { try { if (this._voRec) { this._voRec.onend = null; this._voRec.abort(); } } catch (e) {} this._voRec = null; this._voLis = false; }
@@ -4988,14 +5010,27 @@ class QuintDashboard extends HTMLElement {
     if (this._voPend && this._voWakeOn()) this._voAwait = Date.now() + 10000;
     this._voToast(item.a);
     this._last = null; this._draw(true);
-    if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say);
+    if (this._voCfg().speak !== false && r.say) this._voSpeak(r.say, r.lang);
     setTimeout(() => { try { const b = this.shadowRoot.querySelector(".vohist"); if (b) b.scrollTop = b.scrollHeight; } catch (e) {} }, 30);
   }
-  _voSpeak(t) {
+  _voSpeak(t, lang) {
     try {
-      if (!window.speechSynthesis) return; speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(String(t)); u.lang = this._voLang(); this._voMute = Date.now() + 1200 + 70 * String(t).length; u.onend = u.onerror = () => { this._voMute = Date.now() + 900; };
-      speechSynthesis.speak(u);
+      const ss = window.speechSynthesis; if (!ss) { this._voSpkErr = "this browser cannot speak"; return; }
+      const txt = String(t), L = lang || "en-US";
+      this._voMute = Date.now() + 1200 + 70 * txt.length;   /* the listener ignores what it hears while Quint talks */
+      ss.cancel();
+      setTimeout(() => {   /* speak right after cancel is dropped by some browsers: wait a moment */
+        try {
+          const u = new SpeechSynthesisUtterance(txt), V = ss.getVoices ? ss.getVoices() : [], lo = L.toLowerCase().replace("_", "-"), nz = (x) => String(x.lang || "").toLowerCase().replace("_", "-");
+          const v = V.find((x) => nz(x) === lo) || V.find((x) => nz(x).split("-")[0] === lo.split("-")[0]);
+          u.lang = v ? v.lang : L; if (v) u.voice = v;
+          this._voSpkVoice = v ? v.name + " (" + v.lang + ")" : V.length ? "no voice for " + L + ", the default one" : "no voices installed";
+          u.onstart = () => { this._voSpkOk = Date.now(); this._voSpkErr = ""; };
+          u.onend = () => { this._voMute = Date.now() + 900; };
+          u.onerror = (e) => { this._voSpkErr = (e && e.error) || "error"; this._voMute = Date.now() + 900; };
+          if (ss.resume) ss.resume(); ss.speak(u);
+        } catch (e) { this._voSpkErr = String((e && e.message) || e); }
+      }, 80);
     } catch (e) {}
   }
   async _voRun(text) {
@@ -5017,12 +5052,13 @@ class QuintDashboard extends HTMLElement {
   }
   /* what Home Assistant's own assistant (or an AI agent set up there) answers when Quint does not know the command */
   async _voAsk(text) {
-    const o = this._voCfg(), msg = { type: "conversation/process", text, language: (this._voLang() || "en").split("-")[0] };
+    const o = this._voCfg(), msg = { type: "conversation/process", text };
+    if (o.lang) msg.language = String(o.lang).split("-")[0];   /* otherwise the assistant answers in the language of Home Assistant */
     if (o.agent) msg.agent_id = o.agent; if (this._voConv) msg.conversation_id = this._voConv;
     try {
       const r = await this._h.callWS(msg); if (r && r.conversation_id) this._voConv = r.conversation_id;
       const sp = r && r.response && r.response.speech && r.response.speech.plain && r.response.speech.plain.speech;
-      return { say: sp || "Home Assistant had no answer.", ok: !(r && r.response && r.response.response_type === "error") };
+      return { say: sp || "Home Assistant had no answer.", ok: !(r && r.response && r.response.response_type === "error"), lang: o.lang || (this._h.language || (this._h.locale && this._h.locale.language)) || "en" };
     } catch (e) { return { say: "Home Assistant's assistant did not answer: " + this._err(e, "error"), ok: false }; }
   }
   async _voExec(p) {
@@ -5109,6 +5145,9 @@ class QuintDashboard extends HTMLElement {
     if (a === "close") { this._voClose(); return this._draw(true); }
     if (a === "send") { const i = this.shadowRoot.querySelector("[data-voin]"), t = (i && i.value) || this._voText || ""; if (i) i.value = ""; return this._voSend(t); }
     if (a === "chip") return this._voSend(d.vt || "");
+    if (a === "tspk") { this._voSpkErr = ""; this._voSpeak("Hello, this is Quint. If you can hear me, the speaker works.", this._voCfg().lang); this._toast("Speaking…"); setTimeout(() => { this._last = null; this._draw(true); }, 2500); return; }
+    if (a === "tmic") { this._voTestRes = "Listening… say something"; this._voTestOnly = true; this._voAct("mic", {}); return; }
+    if (a === "tperm") { this._voPermQ(true); return; }
     if (a === "wake") { if (!this._voWakeOn() && !this._voSR()) { this._voErr = "This browser or app cannot listen, so the wake word is not available here."; this._last = null; return this._draw(true); } this._voErr = ""; return this._voWakeSet(!this._voWakeOn()); }
     if (a === "clear") { this._voHist = []; this._voPend = null; this._voLast = null; this._voConv = null; this._last = null; return this._draw(true); }
     if (a === "mic") {
@@ -5120,11 +5159,34 @@ class QuintDashboard extends HTMLElement {
       let fin = "";
       r.onresult = (e) => { let tx = ""; for (let i = 0; i < e.results.length; i++) { tx += e.results[i][0].transcript; if (e.results[i].isFinal) fin = tx; } this._voLive = tx; this._voUpd(); };
       r.onerror = (e) => { this._voErr = e.error === "not-allowed" || e.error === "service-not-allowed" ? "The microphone is not allowed. Allow it for this site in the browser or app settings, or type the command." : e.error === "no-speech" ? "I heard nothing. Tap the microphone and try again." : e.error === "network" ? "Speech recognition needs the internet in this browser. Type the command instead." : e.error === "aborted" ? "" : "Could not listen (" + e.error + "). Type the command instead."; this._voLis = false; this._voRec = null; this._last = null; this._draw(true); };
-      r.onend = () => { const tx = fin || this._voLive || ""; this._voLis = false; this._voRec = null; this._voLive = ""; this._last = null; this._draw(true); if (tx.trim()) this._voSend(tx); };
+      r.onend = () => { const tx = fin || this._voLive || ""; this._voLis = false; this._voRec = null; this._voLive = ""; const test = this._voTestOnly; this._voTestOnly = false; if (test) { this._voHeard = tx.trim(); this._voTestRes = tx.trim() ? "Heard: \"" + tx.trim() + "\"" : "Heard nothing: check the microphone permission and volume"; }
+        this._last = null; this._draw(true); if (tx.trim() && !test) this._voSend(tx); };
       this._voErr = ""; this._voLive = ""; this._voLis = true;
       try { r.start(); } catch (e) { this._voLis = false; this._voRec = null; this._voErr = "Could not start the microphone. Type the command instead."; }
       this._last = null; this._draw(true); return;
     }
+  }
+  _voPermQ(force) {
+    if (!force && this._voPerm) return; this._voPerm = "checking";
+    try { navigator.permissions.query({ name: "microphone" }).then((p) => { this._voPerm = p.state; p.onchange = () => { this._voPerm = p.state; }; this._last = null; this._draw(true); }, () => { this._voPerm = "unknown"; this._last = null; this._draw(true); }); } catch (e) { this._voPerm = "unknown"; }
+  }
+  /* what works on this device: shown in Settings, AI assistant, Voice check */
+  _voDiag() {
+    this._voPermQ(false);
+    const SR = !!this._voSR(), ss = !!window.speechSynthesis, V = ss && speechSynthesis.getVoices ? speechSynthesis.getVoices() : [], sec = window.isSecureContext !== false, on = this._voWakeOn(), run = this._voWakeRun();
+    return [
+      ["Secure page (https)", sec ? "yes" : "no: the microphone and speech recognition need an https address", sec],
+      ["Speech recognition", SR ? "available" : "not available in this browser or app: use Chrome or Edge", SR],
+      ["Microphone permission", this._voPerm || "unknown", this._voPerm === "granted" ? true : this._voPerm === "denied" ? false : null],
+      ["Speech output", ss ? (V.length ? V.length + " voices found" : "no voices found: install a text-to-speech engine on the device") : "not available in this browser or app", ss && V.length > 0],
+      ["Voice used last", this._voSpkVoice || "not used yet", null],
+      ["Spoken last", this._voSpkErr ? "error: " + this._voSpkErr : this._voSpkOk ? "ok" : "not yet", this._voSpkErr ? false : this._voSpkOk ? true : null],
+      ["Listening language", this._voLang(), null],
+      ["Wake word listener", !on ? "off on this device" : !SR ? "not possible here" : this._voWakeErr ? this._voWakeErr : run ? "listening" : "waiting to start (tap the page once)", !on ? null : run && !this._voWakeErr],
+      ["Wake words", this._voWords().map((w) => '"' + w + '"').join(", "), null],
+      ["Last heard", this._voHeard ? '"' + this._voHeard + '"' : "nothing yet", null],
+      ["Last listener error", this._voWkLast || "none", this._voWkLast ? false : null],
+    ];
   }
   _voUpd() { const e = this.shadowRoot.querySelector(".volive"); if (e) e.textContent = this._voLive || "Listening…"; }
   _voSheet() {
@@ -5138,6 +5200,8 @@ class QuintDashboard extends HTMLElement {
       ${this._voErr ? `<div class="voerr">${E(this._voErr)}</div>` : ""}
       <div class="vomic"><button class="vobtn ${lis ? "on" : ""}" data-vo="mic" title="${SR ? (lis ? "Stop" : "Speak") : "Speech recognition is not available here"}" ${SR ? "" : "disabled"}>${MIC_I}</button><div class="volive">${lis ? E(this._voLive || "Listening…") : SR ? "Tap the microphone and speak" : "Speech input is not available here: type below"}</div></div>
       ${SR ? `<div class="vowk"><div><b>Wake word</b><small>${this._voWakeOn() ? "listening: say " + E(this._voWords().map((w) => '"' + w + '"').join(" or ")) + " and then the command" : "listen all the time on this device and act after " + E(this._voWords().map((w) => '"' + w + '"').join(" or "))}</small></div><button class="sw ${this._voWakeOn() ? "on" : ""}" data-vo="wake" title="Wake word"></button></div>
+      ${SR && this._voWakeOn() ? `<div class="vost">${this._voWakeErr ? E(this._voWakeErr) : this._voWakeRun() ? "Listening for the wake word. Heard: " : "Starting the wake word listener… tap the page once if it does not start. Heard: "}<span class="voheard">${this._voHeard ? E('"' + this._voHeard + '"') : "nothing yet"}</span>${this._voWkLast ? " · " + E(this._voWkLast) : ""}</div>` : ""}
+      ${!window.isSecureContext && window.isSecureContext !== undefined ? '<div class="voerr">This page is not https, so the browser blocks the microphone.</div>' : ""}
       <div class="vowk vowe"><div><b>Your wake word</b><small>one or more words, separated by commas. Empty uses ${E(String(this._voCfg().word || "quint, intellect"))}</small></div><input type="text" data-voword="1" value="${E(this._voMyWord())}" placeholder="${E(String(this._voCfg().word || "quint, intellect"))}" autocomplete="off" autocapitalize="off" style="width:150px"></div>` : ""}
       <div class="voin"><input type="text" data-voin="1" placeholder="Type a command" autocomplete="off" enterkeyhint="send" value="${E(this._voText || "")}"><button class="sbtn" data-vo="send">Send</button></div>
       <div class="vofoot">${H.length ? '<button class="vochip" data-vo="clear">Clear</button>' : ""}<span>${this._voHa() ? "Not understood commands go to Home Assistant's assistant." : "Locks, doors, garage and alarm are never operated by voice."}</span></div>
@@ -6767,12 +6831,15 @@ class QuintDashboard extends HTMLElement {
       body = sec("Voice assistant", "the microphone button at the top: say or type a command",
           row("Voice assistant", "show the microphone button for everyone", tg(on, `data-s="adv|von|${on ? 0 : 1}"`)) +
           (on ? row("Speak the answers", "read the answer aloud", tg(vo.speak !== false, `data-s="adv|vspeak|${vo.speak !== false ? 0 : 1}"`)) +
-            row("Language", "of the speech, for example en-US or ar-SA. Empty uses the language of the browser", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) : "")) +
+            row("Language", "what you speak, for example en-US. Empty uses English. The built-in commands are English; another language only works for the assistant of Home Assistant", `<input type="text" data-vocfg="lang" value="${E(vo.lang || "")}" placeholder="en-US" style="width:110px">`) : "")) +
         (on ? sec("Wake word", "say it before a command, for example: " + wk[0] + ", turn off the lights",
           row("Wake words for everyone", "the default. One or more words, separated by commas, for example: quint, intellect, jarvis. A distinctive word works best, speech recognition may mishear short ones", `<input type="text" data-vocfg="word" value="${E(vo.word || "")}" placeholder="quint, intellect" style="width:200px">`) +
           row("Wake word on this device", "only for this device; empty uses the words above. Everybody can set it in the voice window too", `<input type="text" data-voword="1" value="${E(this._voMyWord())}" placeholder="same as above" style="width:200px" autocomplete="off" autocapitalize="off">`) +
           row("Listen on this device", SR ? "always listening while this panel is open and in front (Chrome and Edge)" : "this browser or app has no speech recognition, so the wake word is not available here", SR ? tg(this._voWakeOn(), 'data-vo="wake"') : "") +
           row("Now listening for", "", "<b>" + E(wk.map((w) => '"' + w + '"').join(", ")) + "</b>")) +
+        sec("Voice check", "what works on this device. Open this page on the device that has the problem",
+          this._voDiag().map(([l, v, ok]) => row(l, "", `<span style="color:${ok === true ? "#7dffb0" : ok === false ? "#ff8a8a" : "inherit"}">${ok === true ? "✓ " : ok === false ? "✗ " : ""}${E(v)}</span>`)).join("") +
+          `<div class="btns"><button data-vo="tspk">Test speaker</button><button data-vo="tmic">Test microphone</button><button data-vo="tperm">Check permission</button></div>` + (this._voTestRes ? `<div class="lbl" style="padding:6px 4px 10px">${E(this._voTestRes)}</div>` : "")) +
         sec("AI assistant", "commands Quint does not understand go to the assistant of Home Assistant. Set up an AI agent there (OpenAI, Google Gemini, Anthropic and others) and choose it here. No keys are stored in Quint",
           row("Ask the assistant", "when Quint does not know a command, ask the assistant. Works for admins only, because the assistant ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
           (vo.ha !== false ? row("Assistant", AG ? (AG.length ? AG.length + " found in Home Assistant" : "none found: add a conversation integration in Home Assistant") : "press Load to see the assistants of Home Assistant; empty uses the default one",
@@ -7132,14 +7199,14 @@ class QuintDashboard extends HTMLElement {
       const back = this._parentOf(V) || "";
       const hamb = !this._locked() && (this._narrow || localStorage.getItem("quint_full") === "1");
       const nU = this._nList().filter((x) => !x.read).length;
-      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb ${this._voWakeOn() && this._voSR() ? "vow" : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
+      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
     } else {
       tabs = `<span class="tind" data-id="tind" data-ks="1"></span>` + pages.map((x) => tab(x[1] ? "act" : "", x[2], x[3], x[4], x[5])).join("");
     }
     const cr = this._credit(), adm = this._admin();
     const sy = this.scrollTop;
     const vk = JSON.stringify(V), changed = this._vk !== vk;
-    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
+    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
     if (html === this._last) { Object.values(this._lvc || {}).forEach((e) => (e.hass = this._h)); Object.values(this._h3el || {}).forEach((e) => (e.hass = this._h)); if (this._h3panel) this._h3panel.hass = this._h; if (this._h3dNeedsFit()) this._mountLv(); return; }
     this._last = html; this._vk = vk;
     const tpl = document.createElement("template");
