@@ -14,7 +14,7 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/YOUR-USER/quint-dashboard/issues",
   "requirements": [],
-  "version": "1.127.2",
+  "version": "1.128.0",
   "after_dependencies": [
     "bluetooth",
     "knx",

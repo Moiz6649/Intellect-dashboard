@@ -126,7 +126,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.127.2";
+const VER = "1.128.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -3553,8 +3553,9 @@ class QuintDashboard extends HTMLElement {
     try { history.pushState({ qn: 0 }, ""); } catch (e) {}
     this._pop = (e) => this._onPop(e);
     window.addEventListener("popstate", this._pop);
+    this._kbNote(); this._kbR = () => this._kbNote(); window.addEventListener("resize", this._kbR);
   }
-  _hOff() { this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; }
+  _hOff() { this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; if (this._kbR) window.removeEventListener("resize", this._kbR); this._kbR = null; }
   _ov() { return !!(this._cam || this._more || this._pers || this._nc || this._dlg || this._sd || this._dsh || this._kdOpen || this._kdImp || this._ktOpen || this._ad || this._voOpen || this._gpOpen || this._icOpen || this._spOpen || this._g2Open || this._icMsg || this._icSayOv); }
   /* every open popup or window owns one history step, made while the person taps: the phone's back key then closes one window at a time and never leaves the app */
   _bkSync() {
@@ -3577,7 +3578,16 @@ class QuintDashboard extends HTMLElement {
     return false;
   }
   _leave() { this._hOff(); try { history.back(); } catch (e) {} }
+  /* the keypad: a text field is being edited and the on-screen keyboard is up (the window got shorter than it was) */
+  _kbFocus() { const a = this.shadowRoot && this.shadowRoot.activeElement; return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "file", "color", "time", "date", "datetime-local", "month", "week"].includes(a.type))); }
+  _kbNote() { const v = window.visualViewport, h = Math.max(window.innerHeight || 0, v ? v.height : 0); if (!this._kbBase || !this._kbFocus() || h > this._kbBase) this._kbBase = h; }
+  _kbOpen() { if (!this._kbFocus()) return false; const v = window.visualViewport, h = Math.min(window.innerHeight || 1e9, v ? v.height : 1e9); return !this._kbBase || h < this._kbBase - 100; }
   _onPop(e) {
+    if (this._kbOpen()) {   /* back with the keypad up closes the keypad only, the window stays */
+      const a = this.shadowRoot.activeElement; try { a.blur(); } catch (er) {}
+      try { if (this._ov()) { history.pushState({ qn: this._hd || 0, ov: 1 }, ""); this._ovPushed = true; } else history.pushState({ qn: this._hd || 0 }, ""); } catch (er) {}
+      return;
+    }
     const st = e.state, n = st && typeof st.qn === "number" ? st.qn : null, keep = () => { try { history.pushState({ qn: this._hd }, ""); } catch (er) {} };
     if (this._ovSkip) { this._ovSkip = false; return; }
     if (this._ov()) { this._ovPushed = false; this._ovClose(); if (n === null) { this._hd = 0; keep(); } return; }
@@ -3822,7 +3832,7 @@ class QuintDashboard extends HTMLElement {
   /* ---------- cards ---------- */
   _card(id) {
     const s = this._h.states[id], d = id.split(".")[0], a = s.attributes, n = this._nm(id), on = this._isOn(id);
-    const sv = SV[this._svcOf(id)] || SV.more;
+    const sv = SV[this._svcOf(id)];
     const hd = (st) => `<div class="row"><div class="bdg" style="--c:${sv.c}">${sv.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${st}</div></div>`;
     const tg = (o) => `<button class="sw ${o ? "on" : ""}" data-act="${d === "media_player" ? "media_player.toggle" : d + ".toggle"}" data-e="${id}"></button>`;
     const bt = (act, label, x) => `<button data-act="${act}" data-e="${id}" ${x ? `data-x='${x}'` : ""}>${label}</button>`;
@@ -4038,15 +4048,13 @@ class QuintDashboard extends HTMLElement {
     if (!s) return `<div class="card"><div class="nm">${it.name || id}</div><div class="st">Entity not found</div></div>`;
     if (st === "auto" && this._svcOf(id)) return this._card(id);
     const d = id.split(".")[0], a = s.attributes, n = it.name || a.friendly_name || id, on = !OFF.includes(s.state);
-    const mi = /^mdi:[a-z0-9-]+$/i.test(it.icon || "") ? `<ha-icon icon="${it.icon}"></ha-icon>` : "", kd = it.kauto && KINDS[(this._c.kinds || {})[id]], kn = kd ? kd[0] : "", oo = s.state === "on" ? "On" : s.state === "off" ? "Off" : s.state;   // the type that was chosen (Irrigation, Pump...) and its icon, not the domain of Home Assistant
-    const hd = (t) => `<div class="row"><div class="bdg" style="--c:${SV.more.c}">${mi || ICONS[it.icon] || SV.more.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${t}</div></div>`;
+    const hd = (t) => `<div class="row"><div class="bdg" style="--c:${SV.more.c}">${ICONS[it.icon] || SV.more.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${t}</div></div>`;
     const b = (act, l) => `<button data-act="${act}" data-e="${id}">${l}</button>`;
     const tog = `<button class="sw ${on ? "on" : ""}" data-act="homeassistant.toggle" data-e="${id}"></button>`;
     const val = `${s.state} ${a.unit_of_measurement || ""}`;
     const sl = (dom, srv, key, min, max, step, v) => `<input type=range min=${min} max=${max} step=${step} value=${v} data-slider="${dom}|${srv}|${key}|1" data-e="${id}">`;
     const C = (o) => `<div class="card ${o ? "on" : ""}">`;
-    if (st === "auto" && ["cover", "climate", "media_player", "lock", "camera"].includes(d)) return this._card(id);   // a type of "Other" has no category, the controls stay
-    if (st === "value") return `${C(on)}${hd(kn || d.replace("_", " "))}<div class="nm">${val}</div></div></div>`;
+    if (st === "value") return `${C(on)}${hd(d.replace("_", " "))}<div class="nm">${val}</div></div></div>`;
     if (st === "toggle") return `${C(on)}${hd(s.state)}${tog}</div></div>`;
     if (st === "button") return `${C(0)}${hd("Tap to run")}</div><div class="btns">${b("homeassistant.turn_on", "▶ Run")}</div></div>`;
     if (["scene", "script", "button", "input_button"].includes(d)) return `${C(0)}${hd("Tap to run")}</div><div class="btns">${b(d === "button" || d === "input_button" ? d + ".press" : d + ".turn_on", "▶ Run")}</div></div>`;
@@ -4059,7 +4067,7 @@ class QuintDashboard extends HTMLElement {
     if (d === "water_heater") { const t = a.temperature || 50; return `${C(on)}${hd(s.state + " · now " + (a.current_temperature ?? "–") + "°")}<div class="nm">${t}°</div></div><div class="btns">${b2("water_heater.set_temperature", "−", t - 1)}${b2("water_heater.set_temperature", "+", t + 1)}</div></div>`; }
     if (d === "alarm_control_panel") return `${C(s.state !== "disarmed")}${hd(s.state.replace(/_/g, " "))}</div><div class="btns">${b("alarm_control_panel.alarm_disarm", "Disarm")}${b("alarm_control_panel.alarm_arm_home", "Home")}${b("alarm_control_panel.alarm_arm_away", "Away")}</div></div>`;
     if (d === "weather") return `${C(1)}${hd(s.state)}<div class="nm">${a.temperature ?? "–"}${a.temperature_unit || "°"}</div></div></div>`;
-    if (["light", "switch", "input_boolean", "automation", "valve", "siren", "remote", "group"].includes(d)) return `${C(on)}${hd(kn ? kn + " · " + oo : oo)}${tog}</div></div>`;
+    if (["switch", "input_boolean", "automation", "valve", "siren", "remote", "group"].includes(d)) return `${C(on)}${hd(s.state)}${tog}</div></div>`;
     return `${C(s.state === "on")}${hd(d.replace(/_/g, " "))}<div class="nm">${val}</div></div></div>`;
     function b2(act, l, v) { return `<button data-act="${act}" data-e="${id}" data-x='{"temperature":${v}}'>${l}</button>`; }
   }
@@ -5658,25 +5666,14 @@ class QuintDashboard extends HTMLElement {
     if (t === "kt") return ["on", "off", "sp"];
     if (t === "kd") return { light: ["on", "off", "dim"], switch: ["on", "off"], shutter: ["open", "close"] }[kind] || [];
     const d = id.split(".")[0];
-    if (d === "light" && (this._c.types || {})[id] === "other") return ["on", "off"];   // a valve or a pump has no brightness
     return { light: ["on", "off", "bright"], cover: ["open", "close", "pos"], climate: ["off", "heat", "cool", "auto", "temp"], scene: ["run"], script: ["run"] }[d] || ["on", "off"];
   }
-  /* the devices that schedules and scenes offer, and the heading they stand under: a chosen appliance type (Irrigation, Pump...) keeps the device in the list, under its own name. "" = not offered */
-  _pickGrp(i) {
-    const d = i.split(".")[0], sv = this._svcOf(i), k = (this._c.kinds || {})[i], K = KINDS[k], st = this._h.states[i];
-    if (["lights", "shades", "climate", "media"].includes(sv)) return sv;
-    if (sv || !["light", "switch", "fan", "input_boolean", "cover", "climate", "media_player"].includes(d)) return ["switch", "fan", "input_boolean"].includes(d) ? sv || d : "";
-    if (d === "cover" && st && st.attributes.device_class && !SHADE_DC.includes(st.attributes.device_class)) return "";   // garage doors and gates are never operated by a schedule
-    if (K && K[1] === "other") return this._svOk(k === "misc" ? "more" : "cs:" + K[0]) ? "kind:" + k : "";
-    return ["switch", "fan", "input_boolean"].includes(d) ? d : "kind:misc";
-  }
-  _pickName(g) { return g.startsWith("kind:") ? (KINDS[g.slice(5)] || ["Other device"])[0] : ""; }
   _auCands() {
-    const H = this._h.states, D = this._ad, out = [];
+    const H = this._h.states, D = this._ad, out = [], ok = ["lights", "shades", "climate", "media"];
     Object.keys(H).forEach((i) => {
-      const d = i.split(".")[0], g = ["scene", "script"].includes(d) ? d : this._pickGrp(i);
-      if (!g || (this._c.hide || []).includes(i) || !this._entOk(i)) return;
-      out.push({ key: "e:" + i, t: "e", id: i, name: this._nm(i), sub: H[i].state, grp: g, acts: this._auActs("e", i) });
+      const d = i.split(".")[0];
+      if (!(ok.includes(this._svcOf(i)) || ["switch", "fan", "input_boolean", "scene", "script"].includes(d)) || (this._c.hide || []).includes(i) || !this._entOk(i)) return;
+      out.push({ key: "e:" + i, t: "e", id: i, name: this._nm(i), sub: H[i].state, grp: this._svcOf(i) || d, acts: this._auActs("e", i) });
     });
     this._kdList().forEach((x) => { if (["light", "switch", "shutter"].includes(x.kind) && this._rmOk(x.room)) out.push({ key: "kd:" + x.id, t: "kd", id: x.id, name: x.name || "KNX device", sub: "KNX " + x.kind, grp: "knx", acts: this._auActs("kd", x.id, x.kind) }); });
     this._ktList().forEach((x) => { if (this._rmOk(x.room) && this._svOk("climate")) out.push({ key: "kt:" + x.id, t: "kt", id: x.id, name: x.name || "KNX thermostat", sub: "KNX thermostat", grp: "knx", acts: this._auActs("kt", x.id) }); });
@@ -5740,7 +5737,7 @@ class QuintDashboard extends HTMLElement {
     const shown = new Set(C.map((c) => c.key));
     const picked = Object.keys(B.sel).filter((k) => !shown.has(k)).map((k) => ({ key: k, t: B.sel[k].t, id: B.sel[k].id, name: B.sel[k].id, sub: "not in the list", grp: "x", acts: this._auActs(B.sel[k].t, B.sel[k].id, ((this._kdList().find((y) => y.id === B.sel[k].id) || {}).kind)) }));
     const grp = {}; C.concat(picked).slice(0, 220).forEach((c) => { (grp[c.grp] = grp[c.grp] || []).push(c); });
-    const rows = Object.keys(grp).map((g) => `<div class="gtl">${E(this._pickName(g) || GN[g] || g)}</div>` + grp[g].map((c) => {
+    const rows = Object.keys(grp).map((g) => `<div class="gtl">${E(GN[g] || g)}</div>` + grp[g].map((c) => {
       const x = B.sel[c.key], v = x && AU_V[x.a];
       return `<div class="srow2" style="flex-wrap:wrap"><div class="grow"><div class="nm2">${E(c.name)}</div><div class="lbl">${E(c.sub)}</div></div><button class="sw ${x ? "on" : ""}" data-au="tog|${E(c.key)}"></button>` +
         (x ? `<div style="flex-basis:100%;display:flex;gap:8px;align-items:center;margin-top:4px"><select data-adf="a|${E(c.key)}" style="flex:1">${c.acts.map((a) => `<option value="${a}" ${x.a === a ? "selected" : ""}>${AU_N[a]}</option>`).join("")}</select>${v ? `<input type="number" data-adf="v|${E(c.key)}" min="${v[1]}" max="${v[2]}" step="${v[0] === "°" ? 0.5 : 1}" value="${x.v == null ? v[3] : x.v}" style="width:84px"><span class="lbl">${v[0]}</span>` : ""}</div>` : "") + `</div>`;
@@ -5760,15 +5757,15 @@ class QuintDashboard extends HTMLElement {
       <div class="err" id="au-err"></div><div class="btns"><button data-au="cancel|">Cancel</button><button class="pri" data-au="save|">${many ? "Save " + D.blocks.length + " schedules" : "Save schedule"}</button></div></div></div>`;
   }
   _scList() {
-    const D = this._sd;
-    return Object.keys(this._h.states).filter((i) => this._pickGrp(i) && !this._c.hide.includes(i) && this._entOk(i) && (!D.room || this._roomOf(i) === D.room) && (!D.q || (i + " " + this._nm(i)).toLowerCase().includes(D.q)));
+    const D = this._sd, ok = ["lights", "shades", "climate", "media"];
+    return Object.keys(this._h.states).filter((i) => (ok.includes(this._svcOf(i)) || ["switch", "fan", "input_boolean"].includes(i.split(".")[0])) && !this._c.hide.includes(i) && this._entOk(i) && (!D.room || this._roomOf(i) === D.room) && (!D.q || (i + " " + this._nm(i)).toLowerCase().includes(D.q)));
   }
   _scDialog() {
     const D = this._sd; if (!D) return "";
     const E = (t) => this._esc(t), H = this._h.states, ids = this._scList().slice(0, 150), adm = this._admin();
     const grp = {};
-    ids.forEach((i) => { const g = this._pickGrp(i), k = g.startsWith("kind:") ? g : this._svcOf(i) || "other"; (grp[k] = grp[k] || []).push(i); });
-    const rows = Object.keys(grp).map((k) => `<div class="gtl">${E(this._pickName(k) || (k === "other" ? "Switches" : SV[k].n))}</div>` + grp[k].map((i) => {
+    ids.forEach((i) => { const k = this._svcOf(i) || "other"; (grp[k] = grp[k] || []).push(i); });
+    const rows = Object.keys(grp).map((k) => `<div class="gtl">${E(k === "other" ? "Switches" : SV[k].n)}</div>` + grp[k].map((i) => {
       const s = H[i], a = s.attributes, extra = a.brightness != null && s.state === "on" ? " · " + Math.round(a.brightness / 2.55) + "%" : a.current_position != null ? " · " + a.current_position + "%" : a.temperature != null ? " · " + a.temperature + "°" : "";
       return `<div class="srow2" data-id="sd:${i}"><div class="grow"><div class="nm2">${E(this._nm(i))}</div><div class="lbl">${E(s.state + extra)}</div></div><button class="sw ${D.sel.has(i) ? "on" : ""}" data-sc="tog|${i}"></button></div>`;
     }).join("")).join("");
