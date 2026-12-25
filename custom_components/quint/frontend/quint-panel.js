@@ -126,7 +126,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.127.0";
+const VER = "1.127.1";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -3822,7 +3822,7 @@ class QuintDashboard extends HTMLElement {
   /* ---------- cards ---------- */
   _card(id) {
     const s = this._h.states[id], d = id.split(".")[0], a = s.attributes, n = this._nm(id), on = this._isOn(id);
-    const sv = SV[this._svcOf(id)];
+    const sv = SV[this._svcOf(id)] || SV.more;
     const hd = (st) => `<div class="row"><div class="bdg" style="--c:${sv.c}">${sv.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${st}</div></div>`;
     const tg = (o) => `<button class="sw ${o ? "on" : ""}" data-act="${d === "media_player" ? "media_player.toggle" : d + ".toggle"}" data-e="${id}"></button>`;
     const bt = (act, label, x) => `<button data-act="${act}" data-e="${id}" ${x ? `data-x='${x}'` : ""}>${label}</button>`;
@@ -4038,13 +4038,15 @@ class QuintDashboard extends HTMLElement {
     if (!s) return `<div class="card"><div class="nm">${it.name || id}</div><div class="st">Entity not found</div></div>`;
     if (st === "auto" && this._svcOf(id)) return this._card(id);
     const d = id.split(".")[0], a = s.attributes, n = it.name || a.friendly_name || id, on = !OFF.includes(s.state);
-    const hd = (t) => `<div class="row"><div class="bdg" style="--c:${SV.more.c}">${ICONS[it.icon] || SV.more.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${t}</div></div>`;
+    const mi = /^mdi:[a-z0-9-]+$/i.test(it.icon || "") ? `<ha-icon icon="${it.icon}"></ha-icon>` : "", kd = it.kauto && KINDS[(this._c.kinds || {})[id]], kn = kd ? kd[0] : "", oo = s.state === "on" ? "On" : s.state === "off" ? "Off" : s.state;   // the type that was chosen (Irrigation, Pump...) and its icon, not the domain of Home Assistant
+    const hd = (t) => `<div class="row"><div class="bdg" style="--c:${SV.more.c}">${mi || ICONS[it.icon] || SV.more.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${t}</div></div>`;
     const b = (act, l) => `<button data-act="${act}" data-e="${id}">${l}</button>`;
     const tog = `<button class="sw ${on ? "on" : ""}" data-act="homeassistant.toggle" data-e="${id}"></button>`;
     const val = `${s.state} ${a.unit_of_measurement || ""}`;
     const sl = (dom, srv, key, min, max, step, v) => `<input type=range min=${min} max=${max} step=${step} value=${v} data-slider="${dom}|${srv}|${key}|1" data-e="${id}">`;
     const C = (o) => `<div class="card ${o ? "on" : ""}">`;
-    if (st === "value") return `${C(on)}${hd(d.replace("_", " "))}<div class="nm">${val}</div></div></div>`;
+    if (st === "auto" && ["cover", "climate", "media_player", "lock", "camera"].includes(d)) return this._card(id);   // a type of "Other" has no category, the controls stay
+    if (st === "value") return `${C(on)}${hd(kn || d.replace("_", " "))}<div class="nm">${val}</div></div></div>`;
     if (st === "toggle") return `${C(on)}${hd(s.state)}${tog}</div></div>`;
     if (st === "button") return `${C(0)}${hd("Tap to run")}</div><div class="btns">${b("homeassistant.turn_on", "▶ Run")}</div></div>`;
     if (["scene", "script", "button", "input_button"].includes(d)) return `${C(0)}${hd("Tap to run")}</div><div class="btns">${b(d === "button" || d === "input_button" ? d + ".press" : d + ".turn_on", "▶ Run")}</div></div>`;
@@ -4057,7 +4059,7 @@ class QuintDashboard extends HTMLElement {
     if (d === "water_heater") { const t = a.temperature || 50; return `${C(on)}${hd(s.state + " · now " + (a.current_temperature ?? "–") + "°")}<div class="nm">${t}°</div></div><div class="btns">${b2("water_heater.set_temperature", "−", t - 1)}${b2("water_heater.set_temperature", "+", t + 1)}</div></div>`; }
     if (d === "alarm_control_panel") return `${C(s.state !== "disarmed")}${hd(s.state.replace(/_/g, " "))}</div><div class="btns">${b("alarm_control_panel.alarm_disarm", "Disarm")}${b("alarm_control_panel.alarm_arm_home", "Home")}${b("alarm_control_panel.alarm_arm_away", "Away")}</div></div>`;
     if (d === "weather") return `${C(1)}${hd(s.state)}<div class="nm">${a.temperature ?? "–"}${a.temperature_unit || "°"}</div></div></div>`;
-    if (["switch", "input_boolean", "automation", "valve", "siren", "remote", "group"].includes(d)) return `${C(on)}${hd(s.state)}${tog}</div></div>`;
+    if (["light", "switch", "input_boolean", "automation", "valve", "siren", "remote", "group"].includes(d)) return `${C(on)}${hd(kn ? kn + " · " + oo : oo)}${tog}</div></div>`;
     return `${C(s.state === "on")}${hd(d.replace(/_/g, " "))}<div class="nm">${val}</div></div></div>`;
     function b2(act, l, v) { return `<button data-act="${act}" data-e="${id}" data-x='{"temperature":${v}}'>${l}</button>`; }
   }
