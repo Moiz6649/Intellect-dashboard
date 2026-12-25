@@ -37,3 +37,7 @@ In the thermostat editor switch on *Use the built-in auto fan*. The card then ha
 ## Rooms
 
 The floor buttons on the room page are now rounded buttons that wrap onto more lines instead of squeezing the names, and the room header has **All on** next to **All off** for the lights of the room.
+
+## Device type
+
+Settings → Devices → *Your devices*: every device has a **Type** choice next to its switch. A switch, plug or fan can be shown as a **Light**; a light can be taken out of Lighting (**Other device**); a shade can be a **Door, gate or garage** (Security); a thermostat or media player can be set to Other; a binary sensor can be a Security sensor. *Automatic* goes back to the type Quint finds itself. A switch that is shown as a light is still switched with its own Home Assistant service.
