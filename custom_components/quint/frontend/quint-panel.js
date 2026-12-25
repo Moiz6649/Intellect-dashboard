@@ -94,6 +94,18 @@ const LOGO_I = ic('<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 8v8M8 10l4 2
 /* schedules: names of the actions, and the value (unit, lowest, highest, start) of the ones that need one */
 const AU_N = { on: "Turn on", off: "Turn off", open: "Open", close: "Close", pos: "Set position to", bright: "Turn on at brightness", dim: "Dim to", temp: "Set temperature to", sp: "Set temperature to", heat: "Heat mode", cool: "Cool mode", auto: "Auto mode", run: "Run", press: "Press" };
 const AU_V = { pos: ["%", 0, 100, 50], bright: ["%", 1, 100, 100], dim: ["%", 0, 100, 50], temp: ["°", 5, 35, 21], sp: ["°", 5, 35, 21] };
+/* the device types a person can choose for a device (Settings, Devices): key: [name, category it belongs to, group in the list] */
+const KINDS = {
+  light: ["Light", "lights", "Lighting"], ceiling: ["Ceiling light", "lights", "Lighting"], lamp: ["Lamp", "lights", "Lighting"], spot: ["Spotlight", "lights", "Lighting"], strip: ["LED strip", "lights", "Lighting"], garden: ["Garden light", "lights", "Lighting"],
+  blind: ["Blind", "shades", "Shades"], curtain: ["Curtain", "shades", "Shades"], shutter: ["Roller shutter", "shades", "Shades"], awning: ["Awning", "shades", "Shades"], skylight: ["Skylight shade", "shades", "Shades"],
+  garage: ["Garage door", "security", "Security"], gate: ["Gate", "security", "Security"], door: ["Door", "security", "Security"], secsensor: ["Security sensor", "security", "Security"],
+  thermostat: ["Thermostat", "climate", "Climate"], ac: ["Air conditioner", "climate", "Climate"], floorheat: ["Underfloor heating", "climate", "Climate"], radiator: ["Radiator", "climate", "Climate"], fcu: ["Fan coil", "climate", "Climate"],
+  tv: ["TV", "media", "Media"], speaker: ["Speaker", "media", "Media"], receiver: ["AV receiver", "media", "Media"],
+  plug: ["Socket or plug", "other", "Appliances"], fan: ["Fan", "other", "Appliances"], vent: ["Ventilation", "other", "Appliances"], extractor: ["Extractor hood", "other", "Appliances"], heater: ["Heater", "other", "Appliances"], towel: ["Towel heater", "other", "Appliances"], boiler: ["Boiler or water heater", "other", "Appliances"],
+  pump: ["Pump", "other", "Appliances"], pool: ["Pool equipment", "other", "Appliances"], irrig: ["Irrigation", "other", "Appliances"], washer: ["Washing machine", "other", "Appliances"], dryer: ["Dryer", "other", "Appliances"], dishwasher: ["Dishwasher", "other", "Appliances"], oven: ["Oven or stove", "other", "Appliances"],
+  coffee: ["Coffee machine", "other", "Appliances"], kettle: ["Kettle", "other", "Appliances"], fridge: ["Fridge or freezer", "other", "Appliances"], dehumid: ["Dehumidifier", "other", "Appliances"], humid: ["Humidifier", "other", "Appliances"], purifier: ["Air purifier", "other", "Appliances"],
+  charger: ["EV charger", "other", "Appliances"], tvplug: ["TV or audio power", "other", "Appliances"], computer: ["Computer or server", "other", "Appliances"], appliance: ["Other appliance", "other", "Appliances"], misc: ["Other device", "other", "Other"],
+};
 const SET_I = {
   sched: ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
   ntf: ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'),
@@ -112,7 +124,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.125.0";
+const VER = "1.126.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -1940,7 +1952,7 @@ class QuintDashboard extends HTMLElement {
     c.order = { ...(c.order || {}), ...(o.order || {}) };
     ["name", "title", "bg", "pills"].forEach((k) => { if (o[k]) c[k] = o[k]; });
     if (typeof o.credit === "string") c.credit = o.credit;
-    if (o.types && typeof o.types === "object" && !Array.isArray(o.types)) { const T = {}; Object.keys(o.types).slice(0, 2000).forEach((k) => { if (/^[a-z_]+\.[a-z0-9_]+$/.test(k) && ["lights", "shades", "climate", "media", "security", "other"].includes(o.types[k])) T[k] = o.types[k]; }); c.types = T; } if (typeof o.schedAll === "boolean") c.schedAll = o.schedAll; if (typeof o.tidyNames === "boolean") c.tidyNames = o.tidyNames; if (typeof o.sortNames === "boolean") c.sortNames = o.sortNames;
+    if (o.kinds && typeof o.kinds === "object" && !Array.isArray(o.kinds)) { const T = {}; Object.keys(o.kinds).slice(0, 2000).forEach((k) => { if (/^[a-z_]+\.[a-z0-9_]+$/.test(k) && KINDS[o.kinds[k]]) T[k] = o.kinds[k]; }); c.kinds = T; } if (o.types && typeof o.types === "object" && !Array.isArray(o.types)) { const T = {}; Object.keys(o.types).slice(0, 2000).forEach((k) => { if (/^[a-z_]+\.[a-z0-9_]+$/.test(k) && ["lights", "shades", "climate", "media", "security", "other"].includes(o.types[k])) T[k] = o.types[k]; }); c.types = T; } if (typeof o.schedAll === "boolean") c.schedAll = o.schedAll; if (typeof o.tidyNames === "boolean") c.tidyNames = o.tidyNames; if (typeof o.sortNames === "boolean") c.sortNames = o.sortNames;
     if (o.voice && typeof o.voice === "object") c.voice = { on: o.voice.on !== false, speak: o.voice.speak !== false, ha: o.voice.ha !== false, lang: String(o.voice.lang || "").slice(0, 20), chime: o.voice.chime !== false, follow: o.voice.follow !== false, short: o.voice.short === true, orb: o.voice.orb !== false, agent: String(o.voice.agent || "").slice(0, 60), word: String(o.voice.word || "").slice(0, 60) };
     if (o.snd && typeof o.snd === "object") c.snd = { cam: o.snd.cam !== false, tile: o.snd.tile === true };
     if (Array.isArray(o.hlist)) c.hlist = o.hlist.filter((x) => typeof x === "string");
@@ -2394,9 +2406,13 @@ class QuintDashboard extends HTMLElement {
   }
   /* the type a person chose for a device (Settings, Devices): the shown category; "other" takes it out of the categories */
   _tyOpts(id) {
-    const dom = id.split(".")[0], A = ["", "Automatic"], O = ["other", "Other device"], L = ["lights", "Light"];
-    return { light: [A, L, O], switch: [A, L], input_boolean: [A, L], fan: [A, L], cover: [A, ["shades", "Shade or blind"], ["security", "Door, gate or garage"], O], climate: [A, ["climate", "Thermostat"], O], media_player: [A, ["media", "Media player"], O], binary_sensor: [A, ["security", "Security sensor"]] }[dom] || null;
+    const dom = id.split(".")[0], GR = { onoff: ["Lighting", "Appliances", "Other"], cover: ["Shades", "Security", "Other"], climate: ["Climate", "Other"], media_player: ["Media", "Other"], binary_sensor: ["Security"] };
+    const g = ["light", "switch", "input_boolean", "fan"].includes(dom) ? GR.onoff : GR[dom]; if (!g) return null;
+    const out = [[ "", "Automatic", ""]]; Object.keys(KINDS).forEach((k) => { const K = KINDS[k]; if (g.includes(K[2]) && !(dom === "binary_sensor" && k !== "secsensor") && !(dom === "cover" && k === "secsensor")) out.push([k, K[0], K[2]]); });
+    return out;
   }
+  /* the kind shown for a device: the one chosen, or (from an older choice) the first kind of that category */
+  _kindOf(id) { const c = this._c, k = c.kinds && c.kinds[id]; if (k && KINDS[k]) return k; const t = c.types && c.types[id]; return t ? Object.keys(KINDS).find((x) => KINDS[x][1] === t && (t !== "other" || x === "appliance")) || "" : ""; }
   _svcOf(id) {
     const s = this._h.states[id]; if (!s) return;
     { const o = this._c && this._c.types && this._c.types[id]; if (o) return o === "other" ? undefined : o; }
@@ -2477,6 +2493,7 @@ class QuintDashboard extends HTMLElement {
     this._dvk = ck; this._dvl = out; return out;
   }
   _devType(d) {
+    { const k = this._c.kinds && this._c.kinds[d.main]; if (k && KINDS[k]) return ["kind:" + k, KINDS[k][0]]; }
     const dom = d.main.split(".")[0], M = { light: ["lights", "Lights"], switch: ["switches", "Switches"], fan: ["fans", "Fans"], cover: ["covers", "Covers and shades"], climate: ["climate", "Climate"], media_player: ["media", "Media players"], lock: ["locks", "Locks"], camera: ["cameras", "Cameras"], alarm_control_panel: ["alarm", "Alarm panels"], sensor: ["sensors", "Sensors"], binary_sensor: ["bsensors", "Binary sensors (doors, motion, ...)"], vacuum: ["vacuum", "Vacuums"], humidifier: ["humid", "Humidifiers"], water_heater: ["wheater", "Water heaters"], input_boolean: ["inb", "Input switches"] };
     return M[dom] || ["other", "Other devices"];
   }
@@ -2522,7 +2539,7 @@ class QuintDashboard extends HTMLElement {
   /* every Home Assistant device the person can add, with its category (made by itself from the kind of device) */
   _addable() {
     const S = this._h.states, EN = this._h.entities || {}, LB = { switch: ["switches", "Switches"], fan: ["fans", "Fans"], lock: ["locks", "Locks"] };
-    const out = Object.keys(S).map((id) => { const sv = this._svcOf(id), dom = id.split(".")[0], l = sv ? [sv, (SV[sv] || {}).n || sv] : LB[dom] || (this._c.types && this._c.types[id] === "other" ? ["othr", "Other devices"] : null); return l && !(this._c.hide || []).includes(id) && !(EN[id] && (EN[id].entity_category || EN[id].hidden || EN[id].disabled_by)) ? { id, k: l[0], n: l[1] } : null; }).filter(Boolean);
+    const out = Object.keys(S).map((id) => { const sv = this._svcOf(id), dom = id.split(".")[0], kd = this._c.kinds && this._c.kinds[id], l = kd && KINDS[kd] ? ["kind:" + kd, KINDS[kd][0]] : sv ? [sv, (SV[sv] || {}).n || sv] : LB[dom] || (this._c.types && this._c.types[id] === "other" ? ["othr", "Other devices"] : null); return l && !(this._c.hide || []).includes(id) && !(EN[id] && (EN[id].entity_category || EN[id].hidden || EN[id].disabled_by)) ? { id, k: l[0], n: l[1] } : null; }).filter(Boolean);
     /* the other devices (sensors, KNX devices...) that can get a card of their own */
     const seen = new Set(out.map((x) => x.id));
     this._devList().forEach((d) => { if (seen.has(d.main) || d.ids.some((i) => seen.has(i))) return; const t = d.kd ? ["kd", "KNX devices"] : this._devType(d); out.push({ id: d.main, k: "dev:" + t[0], n: t[1], name: d.name }); });
@@ -3648,7 +3665,7 @@ class QuintDashboard extends HTMLElement {
     const t = e.target, d = t.dataset, adm = this._admin();
     if (d.rimg !== undefined) { const fl = t.files && t.files[0]; if (fl) this._pickRoomImg(fl, d.rimg); t.value = ""; return; }
     if (d.pbfile !== undefined) { const fl = t.files && t.files[0]; if (fl) this._pickBgLocal(fl); t.value = ""; return; }
-    if (d.dty !== undefined && this._admin()) { const c = this._c, o = this._tyOpts(d.dty); if (o && o.some((x) => x[0] === t.value)) { c.types = { ...(c.types || {}) }; if (t.value) c.types[d.dty] = t.value; else delete c.types[d.dty]; if (!Object.keys(c.types).length) delete c.types; this._save(); this._last = null; this._draw(true); } return; }
+    if (d.dty !== undefined && this._admin()) { const c = this._c, o = this._tyOpts(d.dty); if (o && o.some((x) => x[0] === t.value)) { c.types = { ...(c.types || {}) }; c.kinds = { ...(c.kinds || {}) }; if (t.value) { c.kinds[d.dty] = t.value; c.types[d.dty] = KINDS[t.value][1]; } else { delete c.kinds[d.dty]; delete c.types[d.dty]; } if (!Object.keys(c.types).length) delete c.types; if (!Object.keys(c.kinds).length) delete c.kinds; this._save(); this._last = null; this._draw(true); } return; }
     if (d.sdf !== undefined && this._sd) { this._sd[d.sdf] = t.value; this._draw(true); return; }
     if (d.adf !== undefined && this._ad) {
       const i = d.adf.indexOf("|"), k = i < 0 ? d.adf : d.adf.slice(0, i), key = i < 0 ? "" : d.adf.slice(i + 1), B = this._auB(), x = B.sel[key];
@@ -7301,7 +7318,7 @@ class QuintDashboard extends HTMLElement {
         row("Add devices myself", "On: nothing shows in Quint until you add it here. Off: every device of Home Assistant shows by itself", tg(man, 'data-s="manual|1"')) +
         (man ? row("Search", "filter by name or entity id", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) +
           (Object.keys(GA).length ? `<div class="btns" style="margin:2px 0 4px"><button data-s="addnone|1">Remove all</button></div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has no light, shade, thermostat, camera, lock, switch or fan to add.</div>') +
-          Object.keys(GA).sort((a, b) => GA[a].n.localeCompare(GA[b].n)).map((k) => { const g = GA[k], all = g.l.every((x) => got.has(x.id)); return `<div class="lbl" style="padding:12px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" data-s="addcat|${E(k)}" style="width:auto;padding:0 12px">${all ? "Remove all" : "Add all"}</button></div>` + g.l.slice(0, 150).map((x) => row(E(x.name || this._nm(x.id)), E(x.id + rn(x.id)), (this._tyOpts(x.id) ? `<select data-dty="${E(x.id)}" title="Device type" style="max-width:170px">${this._tyOpts(x.id).map(([k, n]) => `<option value="${k}" ${((c.types || {})[x.id] || "") === k ? "selected" : ""}>${E(k ? n : "Type: automatic")}</option>`).join("")}</select>` : "") + tg(got.has(x.id), `data-s="addev|${E(x.id)}"`))).join("") + (g.l.length > 150 ? `<div class="lbl" style="padding:4px 4px 8px">The first 150 are shown. Search to find the others.</div>` : ""); }).join("") : ""));
+          Object.keys(GA).sort((a, b) => GA[a].n.localeCompare(GA[b].n)).map((k) => { const g = GA[k], all = g.l.every((x) => got.has(x.id)); return `<div class="lbl" style="padding:12px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" data-s="addcat|${E(k)}" style="width:auto;padding:0 12px">${all ? "Remove all" : "Add all"}</button></div>` + g.l.slice(0, 150).map((x) => row(E(x.name || this._nm(x.id)), E(x.id + rn(x.id)), (this._tyOpts(x.id) ? (() => { const O = this._tyOpts(x.id), cur = this._kindOf(x.id), gs = [...new Set(O.filter((y) => y[0]).map((y) => y[2]))]; return `<select data-dty="${E(x.id)}" title="Device type" style="max-width:190px"><option value="">Type: automatic</option>${gs.map((gp) => `<optgroup label="${E(gp)}">${O.filter((y) => y[0] && y[2] === gp).map(([k, n]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${E(n)}</option>`).join("")}</optgroup>`).join("")}</select>`; })() : "") + tg(got.has(x.id), `data-s="addev|${E(x.id)}"`))).join("") + (g.l.length > 150 ? `<div class="lbl" style="padding:4px 4px 8px">The first 150 are shown. Search to find the others.</div>` : ""); }).join("") : ""));
       body = addSec + sec("How the cards look", "one look for every card; a single card can have its own look below",
           row("Card look", "Tile: a small tile with its own controls (a bar for lights, buttons for shades, a gauge for climate). Big card: a large card with the state in big letters. Mini: a one-line tile that shows only the state", seg([["tile", "Tile"], ["card", "Big card"], ["mini", "Mini"]], o.look, "devlook")) +
           row("Order", "how the cards are sorted", seg([["name", "Name"], ["room", "Room"], ["type", "Type"]], o.sort, "devsort"))) +
