@@ -326,3 +326,26 @@ def thermo_cond_ok(cond, state) -> bool:
             return False
         return x > y if op == "gt" else x < y
     return a == b
+
+
+def clean_scenes(raw) -> list:
+    """Own scenes of one user: at most 60 scenes with 80 devices each, only plain values."""
+    out = []
+    if not isinstance(raw, list):
+        return out
+    for sc in raw[:60]:
+        if not isinstance(sc, dict):
+            continue
+        items = []
+        for it in (sc.get("items") if isinstance(sc.get("items"), list) else [])[:80]:
+            if isinstance(it, dict) and isinstance(it.get("e"), str):
+                items.append({k: v for k, v in it.items() if isinstance(k, str) and isinstance(v, (str, int, float, bool, list, type(None))) and len(str(v)) < 200})
+        out.append(
+            {
+                "id": str(sc.get("id") or "")[:40],
+                "name": str(sc.get("name") or "")[:60],
+                "room": str(sc.get("room") or "")[:80],
+                "items": items,
+            }
+        )
+    return [x for x in out if x["id"] and x["name"]]

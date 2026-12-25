@@ -77,6 +77,38 @@ def valve_decision(temp, target, band, heating=True, on=True, window_open=False)
     return None
 
 
+# Auto fan: speeds start when the room is this many degrees away from the setpoint (level 1 = lowest speed)
+FA_STEPS = {1: (0.5,), 2: (0.5, 2.0), 3: (0.5, 1.5, 3.0)}
+FA_HYST = 0.3      # a speed is only left when the room is this much closer to the setpoint than where it started
+FA_STOP = 0.5      # the fan stops when the room is this much past the point where the lowest speed starts
+
+
+def fauto_level(demand, cur, n):
+    """The fan level for a room that is `demand` degrees away from where it should be (positive = still too cold when
+    heating, too warm when cooling). 0 = fan off, 1..n = speed. `cur` is the level that runs now: a speed is only changed
+    when the room moved past the limit by a small margin, so the fan does not jump up and down."""
+    if demand is None or n <= 0:
+        return cur
+    steps = FA_STEPS[min(3, n)]
+    lvl = max(0, min(len(steps), cur))
+    while lvl < len(steps) and demand >= steps[lvl]:
+        lvl += 1
+    while lvl > 0 and demand < steps[lvl - 1] - (FA_STOP if lvl == 1 else FA_HYST):
+        lvl -= 1
+    return lvl
+
+
+def fan_speeds(t) -> list:
+    """The fan speeds Quint can switch for the auto fan: the 1-bit speeds 1 to 3 (or, with only a 1 byte fan address, an address to switch the fan off with)."""
+    sl = t.get("s") or {}
+    bits = [f for f in ("fan_1", "fan_2", "fan_3") if is_ga((sl.get(f) or {}).get("w"))]
+    if bits:
+        return bits
+    if is_ga((sl.get("fan") or {}).get("w")) and is_ga((sl.get("fan_on") or {}).get("w")):
+        return ["b1", "b2", "b3"]
+    return []
+
+
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
 FAN_ALL = ("fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2")   # every fan address and valve that is switched off with the thermostat
 FAN_BITS = ("fan_auto", "fan_1", "fan_2", "fan_3")      # fan speeds by 1-bit addresses: only one of them can be on
@@ -151,6 +183,10 @@ def clean_kt(raw) -> list:
             item["onOwn"] = True    # the on / off state is kept by Quint itself, no KNX address needed
             if t.get("on") is False:
                 item["on"] = False
+        if t.get("fanAuto") is True:
+            item["fanAuto"] = True   # the auto fan is done by Quint: the speed follows how far the room is from the setpoint
+            if t.get("fa") is True:
+                item["fa"] = True    # and it is on now
         if t.get("fanOn") in FAN_BITS or t.get("fanOn") == "last":
             item["fanOn"] = t["fanOn"]   # the fan speed that starts when the thermostat is switched on (default: speed 1)
         if t.get("vctl") is True:
@@ -307,6 +343,9 @@ class QuintKnx:
         self._lastfan: dict = {}    # thermostat id -> the fan speed (function) that ran last
         self._speed: dict = {}      # address of a fan speed -> (thermostat id, function), to remember the last speed
         self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
+        self._fa_t: dict = {}       # thermostat id -> thermostat with the built-in auto fan
+        self._fa: dict = {}         # thermostat id -> the auto fan is on
+        self._falvl: dict = {}      # thermostat id -> the fan level the auto fan set last (0 = off)
         self._unsub_state = None
 
     async def async_start(self) -> None:
@@ -342,6 +381,10 @@ class QuintKnx:
         self._vstate = {k: v for k, v in self._vstate.items() if k[0] in self._ctl}
         self._sp = {t["id"]: sp_of(t) for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("spOwn")}
         self._on = {t["id"]: t.get("on") is not False for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("onOwn")}
+        self._fa_t = {t["id"]: t for t in cfg.get("kt") or [] if isinstance(t, dict) and t.get("fanAuto") and fan_speeds(t)}
+        self._fa = {k: t.get("fa") is True for k, t in self._fa_t.items()}
+        self._falvl = {k: v for k, v in self._falvl.items() if k in self._fa_t}
+        self._ctl_ents |= {src for t in self._fa_t.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
         self._pwr = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -366,7 +409,10 @@ class QuintKnx:
                     self._fan[src] = (t, f)
         self.cache = {k: v for k, v in self.cache.items() if k in self._watch}
         for t in list(self._ctl.values()):
-            self._hass.async_create_task(self.async_valve(t))
+            self._hass.async_create_task(self._valve_fan(t))
+        for k, t in list(self._fa_t.items()):
+            if k not in self._ctl:
+                self._hass.async_create_task(self.async_fauto(t))
         if not self._watch or not self._hass.services.has_service("knx", "event_register"):
             return
         by_type: dict = {}
@@ -430,9 +476,15 @@ class QuintKnx:
 
     def _ctl_changed(self, src) -> None:
         """A value that a valve control reads has changed: look at those thermostats again."""
-        for t in self._ctl.values():
+        for k, t in {**self._fa_t, **self._ctl}.items():
             if any(_src((t.get("s") or {}).get(fn)) == src for fn in CTL_IN):
-                self._hass.async_create_task(self.async_valve(t))
+                self._hass.async_create_task(self._valve_fan(self._ctl[k]) if k in self._ctl else self.async_fauto(t))
+
+    async def _valve_fan(self, t: dict) -> None:
+        """The valves first, then the auto fan (it follows the valves)."""
+        await self.async_valve(t)
+        if t.get("id") in self._fa_t:
+            await self.async_fauto(self._fa_t[t["id"]])
 
     def _val(self, t, fn):
         """The value of a thermostat function: from its group address or its Home Assistant entity; None when unknown."""
@@ -455,6 +507,90 @@ class QuintKnx:
             return float(st.state)
         except (TypeError, ValueError):
             return None
+
+    def fauto_on(self, tid: str) -> bool:
+        return bool(self._fa.get(tid))
+
+    async def async_set_fauto(self, tid: str, value) -> bool:
+        """Switch the built-in auto fan of a thermostat on or off. On: the speed follows the room temperature. Off: the fan keeps the speed it has."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        cfg = await self._store.async_load() or {}
+        t = next((x for x in cfg.get("kt") or [] if isinstance(x, dict) and x.get("id") == tid and x.get("fanAuto")), None)
+        if t is None or not fan_speeds(t):
+            raise HomeAssistantError("This thermostat has no auto fan (it needs the fan speed addresses)")
+        on = str(value).strip().lower() in ("1", "true", "on", "yes")
+        if on:
+            t["fa"] = True
+        else:
+            t.pop("fa", None)
+        await self._store.async_save(cfg)
+        self._fa_t[tid] = t
+        self._fa[tid] = on
+        if on:
+            self._falvl.pop(tid, None)
+            await self.async_fauto(t, force=True)
+        return on
+
+    async def async_fauto(self, t: dict, force: bool = False) -> None:
+        """The auto fan: one speed at a time, picked by how far the room is from the setpoint. With valve control the fan only runs while a valve is open."""
+        tid = t.get("id")
+        if not self._fa.get(tid):
+            return
+        speeds = fan_speeds(t)
+        if not speeds:
+            return
+        on, win, hc = self._val(t, "onoff"), self._val(t, "window"), self._val(t, "hc")
+        cur = self._falvl.get(tid)
+        if on == 0 or win == 1:
+            lvl = 0
+        else:
+            temp, target = self._val(t, "temp"), self._val(t, "target")
+            heating = hc is None or hc != 0
+            demand = None if temp is None or target is None else (target - temp if heating else temp - target)
+            lvl = fauto_level(demand, cur or 0, len(speeds))
+            if tid in self._ctl:
+                vs = [self._vstate.get((tid, f)) for f in VALVES if is_ga(((t.get("s") or {}).get(f) or {}).get("w"))]
+                lvl = max(1, lvl) if any(v is True for v in vs) else 0   # the fan only runs while a valve is open
+        if lvl == cur and not force:
+            return
+        self._falvl[tid] = lvl
+        await self._fa_set(t, speeds, lvl)
+
+    async def _fa_set(self, t: dict, speeds: list, lvl: int) -> None:
+        sl = t.get("s") or {}
+        name = t.get("name") or t.get("id")
+        try:
+            if speeds[0].startswith("b"):
+                fo = sl["fan_on"]
+                if lvl > 0:
+                    await self.async_send(fo["w"], "bool", 1)
+                    b = sl["fan"]
+                    await self.async_send(b["w"], b.get("t") if b.get("t") in ("u8", "percent") else "u8", lvl)
+                else:
+                    await self.async_send(fo["w"], "bool", 0)
+                return
+            fo = sl.get("fan_on") or {}
+            if lvl > 0:
+                if is_ga(fo.get("w")):
+                    await self.async_send(fo["w"], "bool", 1)
+                f = speeds[lvl - 1]
+                await self.async_send(sl[f]["w"], "bool", 1)
+                self._lastfan[t["id"]] = f
+                for g in FAN_BITS:
+                    o = sl.get(g) or {}
+                    if g != f and is_ga(o.get("w")) and self.cache.get(_src(o)) != 0:
+                        await self.async_send(o["w"], "bool", 0)
+            else:
+                for g in FAN_BITS:
+                    o = sl.get(g) or {}
+                    if is_ga(o.get("w")) and self.cache.get(_src(o)) != 0:
+                        await self.async_send(o["w"], "bool", 0)
+                if is_ga(fo.get("w")):
+                    await self.async_send(fo["w"], "bool", 0)
+        except Exception as err:  # noqa: BLE001
+            self._falvl.pop(t["id"], None)   # try again at the next value
+            _LOG.warning("Quint: the auto fan of %s could not be switched: %s", name, err)
 
     async def async_valve(self, t: dict) -> None:
         """Open or close the valve (or the two valves of a fan coil) of one thermostat around its setpoint."""
@@ -479,7 +615,7 @@ class QuintKnx:
 
     def values(self) -> dict:
         """What the screens show: the followed group addresses, and the built-in setpoints as "q:<thermostat>:target"."""
-        return {**self.cache, **{f"q:{k}:target": v for k, v in self._sp.items()}, **{f"q:{k}:onoff": 1 if v else 0 for k, v in self._on.items()}}
+        return {**self.cache, **{f"q:{k}:target": v for k, v in self._sp.items()}, **{f"q:{k}:onoff": 1 if v else 0 for k, v in self._on.items()}, **{f"q:{k}:fauto": 1 if v else 0 for k, v in self._fa.items()}}
 
     async def async_set_sp(self, tid: str, value) -> float:
         """Set the built-in setpoint of a thermostat; the valves are looked at again with the new value."""
@@ -499,7 +635,9 @@ class QuintKnx:
         await self._store.async_save(cfg)
         self._sp[tid] = v
         if tid in self._ctl:
-            self._hass.async_create_task(self.async_valve(self._ctl[tid]))
+            self._hass.async_create_task(self._valve_fan(self._ctl[tid]))
+        elif tid in self._fa_t:
+            self._hass.async_create_task(self.async_fauto(self._fa_t[tid]))
         return v
 
     async def async_set_on(self, tid: str, value) -> bool:
@@ -522,12 +660,34 @@ class QuintKnx:
         else:
             await self.async_fan_start(t)
         if tid in self._ctl:
-            self._hass.async_create_task(self.async_valve(self._ctl[tid]))
+            self._hass.async_create_task(self._valve_fan(self._ctl[tid]))
+        elif tid in self._fa_t:
+            self._hass.async_create_task(self.async_fauto(self._fa_t[tid]))
         return on
+
+    async def async_thermo_write(self, t: dict, fn: str, value) -> None:
+        """Write one function of a thermostat the way the panel does it (power on / off, setpoint), for the schedules."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        if fn == "onoff" and t.get("onOwn"):
+            await self.async_set_on(t["id"], value)
+            return
+        if fn == "target" and t.get("spOwn"):
+            await self.async_set_sp(t["id"], value)
+            return
+        sl = (t.get("s") or {}).get(fn)
+        if fn not in FUNCS or not FUNCS[fn][1] or not sl or not is_ga(sl.get("w")):
+            raise HomeAssistantError("No group address to write for this function")
+        await self.async_send(sl["w"], sl.get("t", FUNCS[fn][0]), value)
+        on = str(value).strip().lower() in ("1", "true", "on")
+        if fn == "onoff":
+            await (self.async_fan_start(t) if on else self.async_fan_off(t))
 
     async def async_fan_off(self, t: dict) -> None:
         """The thermostat was switched off: every fan speed (and the fan on/off address) is switched off and the valves are closed."""
         sl = t.get("s") or {}
+        if t.get("id") in self._fa_t:
+            self._falvl[t["id"]] = 0
         for f in FAN_ALL:
             o = sl.get(f) or {}
             if not is_ga(o.get("w")) or self.cache.get(_src(o)) == 0:
@@ -547,6 +707,9 @@ class QuintKnx:
     async def async_fan_start(self, t: dict) -> None:
         """The thermostat was switched on: the fan starts at speed 1 (or the speed chosen for this, or the last one used).
         Nothing happens when a speed is already on."""
+        if self._fa.get(t.get("id")) and t.get("id") in self._fa_t:
+            await self.async_fauto(self._fa_t[t["id"]], force=True)   # the auto fan picks the speed
+            return
         sl = t.get("s") or {}
         speeds = [f for f in FAN_BITS if is_ga((sl.get(f) or {}).get("w"))]
         fan_on = sl.get("fan_on") or {}

@@ -14,7 +14,8 @@ from .neon import async_setup_neon, async_unload_neon
 from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
 from .knx import FUNCS as KNX_FUNCS, KD_KINDS, QuintKnx, clean_kd, clean_kt, is_ga
-from .util import clean_perms, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
+from .automations import QuintAutos
+from .util import clean_perms, clean_scenes, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
 
 
 class QuintConfigView(HomeAssistantView):
@@ -61,6 +62,12 @@ class QuintConfigView(HomeAssistantView):
                     x.pop("on", None)
                     if x["id"] in old_on:
                         x["on"] = False
+            # whether the auto fan is on is changed on the thermostat, never by saving the settings: keep the one that runs
+            old_fa = {x.get("id") for x in old.get("kt") or [] if isinstance(x, dict) and x.get("fa") is True}
+            for x in data["kt"]:
+                x.pop("fa", None)
+                if x.get("fanAuto") and x["id"] in old_fa:
+                    x["fa"] = True
         if "kd" in data:
             data["kd"] = clean_kd(data["kd"])
         await self._store.async_save(data)
@@ -346,6 +353,13 @@ class QuintKnxView(HomeAssistantView):
                 return self.json({"ok": True, "value": await self._knx.async_set_sp(t["id"], body.get("value"))})
             except HomeAssistantError as err:
                 return self.json_message(str(err), 400)
+        if t and t.get("fanAuto") and fn == "fauto":
+            try:
+                return self.json({"ok": True, "value": int(await self._knx.async_set_fauto(t["id"], body.get("value")))})
+            except HomeAssistantError as err:
+                return self.json_message(str(err), 400)
+        if t and t.get("fanAuto") and fn in ("fan_auto", "fan_1", "fan_2", "fan_3", "fan") and self._knx.fauto_on(t["id"]) and (fn == "fan" or str(body.get("value")).strip().lower() not in ("0", "false", "off")):
+            await self._knx.async_set_fauto(t["id"], False)   # a speed chosen by hand switches the auto fan off
         sl = ((t or {}).get("s") or {}).get(fn)
         if not sl or fn not in KNX_FUNCS or not KNX_FUNCS[fn][1] or not is_ga(sl.get("w")):
             return self.json_message("No group address to write for this function", 400)
@@ -515,6 +529,113 @@ class QuintPushView(HomeAssistantView):
         return self.json(await push.async_test())
 
 
+class QuintAutoView(HomeAssistantView):
+    """Timed automations (schedules). Admins and the Quint manager can use them; an admin can allow every user.
+    GET  /api/quint/auto   {can, items}
+    POST /api/quint/auto   {op: save | del | run | on, ...}"""
+
+    url = "/api/quint/auto"
+    name = "api:quint:auto"
+    requires_auth = True
+
+    def __init__(self, autos: QuintAutos, store: Store) -> None:
+        self._autos = autos
+        self._store = store
+
+    async def _who(self, request):
+        user = request.get("hass_user")
+        cfg = await self._store.async_load() or {}
+        if user is None:
+            return None, cfg, False
+        admin = bool(user.is_admin)
+        mgr = bool(not admin and cfg.get("manager") and cfg.get("manager") == user.id)
+        return user, cfg, bool(admin or mgr or cfg.get("schedAll"))
+
+    async def get(self, request):
+        user, cfg, can = await self._who(request)
+        if user is None:
+            return self.json_message("Login required", 401)
+        return self.json({"can": can, "items": self._autos.items() if can else []})
+
+    async def post(self, request):
+        user, cfg, can = await self._who(request)
+        if user is None:
+            return self.json_message("Login required", 401)
+        if not can:
+            return self.json_message("Not allowed", 403)
+        try:
+            body = await request.json()
+        except Exception:
+            return self.json_message("Bad request", 400)
+        if not isinstance(body, dict):
+            return self.json_message("Bad request", 400)
+        op, aid = body.get("op"), str(body.get("id") or "")
+        if op == "save":
+            auto = body.get("auto")
+            if isinstance(auto, dict) and not user.is_admin:
+                off = set(((cfg.get("perms") or {}).get(user.id) or {}).get("devOff") or [])
+                if any(isinstance(i, dict) and i.get("id") in off for i in auto.get("items") or []):
+                    return self.json_message("One of these devices is switched off for you", 403)
+            n = await self._autos.async_upsert(auto, (user.name or "")[:40]) if isinstance(auto, dict) else None
+            if n is None:
+                return self.json_message("The schedule is not valid (a time like 07:30 is needed)", 400)
+            return self.json({"ok": True, "items": self._autos.items()})
+        if op == "del":
+            await self._autos.async_delete(aid)
+            return self.json({"ok": True, "items": self._autos.items()})
+        if op == "on":
+            await self._autos.async_enable(aid, bool(body.get("on")))
+            return self.json({"ok": True, "items": self._autos.items()})
+        if op == "run":
+            a = self._autos.get(aid)
+            if a is None:
+                return self.json_message("Not found", 404)
+            await self._autos.async_run(a)
+            return self.json({"ok": True, "items": self._autos.items()})
+        return self.json_message("Bad request", 400)
+
+
+class QuintPrefsView(HomeAssistantView):
+    """What belongs to one login (for now the own scenes), so every device of that user shows the same."""
+
+    url = "/api/quint/prefs"
+    name = "api:quint:prefs"
+    requires_auth = True
+
+    def __init__(self, store: Store) -> None:
+        self._store = store
+
+    async def get(self, request):
+        user = request.get("hass_user")
+        if user is None:
+            return self.json_message("Login required", 401)
+        d = ((await self._store.async_load()) or {}).get("users", {}).get(user.id) or {}
+        return self.json({"scenes": d.get("scenes"), "ts": d.get("ts", 0)})
+
+    async def post(self, request):
+        user = request.get("hass_user")
+        if user is None:
+            return self.json_message("Login required", 401)
+        try:
+            body = await request.json()
+        except Exception:
+            return self.json_message("Bad request", 400)
+        if not isinstance(body, dict) or not isinstance(body.get("scenes"), list):
+            return self.json_message("Bad request", 400)
+        all_ = (await self._store.async_load()) or {}
+        users = all_.setdefault("users", {})
+        old = users.get(user.id) or {}
+        try:
+            ts = int(body.get("ts") or 0)
+        except (TypeError, ValueError):
+            ts = 0
+        if ts and ts < int(old.get("ts") or 0):
+            return self.json({"ok": False, "newer": True})
+        users[user.id] = {"scenes": clean_scenes(body["scenes"]), "ts": ts or int(old.get("ts") or 0) + 1}
+        await self._store.async_save(all_)
+        return self.json({"ok": True})
+
+
 def _register_services(hass: HomeAssistant, store: Store) -> None:
     """quint.thermostat_set: set a thermostat function (also from automations and scripts)."""
     import voluptuous as vol
@@ -542,10 +663,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         store = Store(hass, 1, f"{DOMAIN}.config")
         hass.http.register_view(QuintConfigView(store, hass))
         hass.http.register_view(QuintPushView(hass))
+        hass.http.register_view(QuintPrefsView(Store(hass, 1, f"{DOMAIN}.prefs")))
         hass.http.register_view(QuintThermoView(hass, store))
         knx = QuintKnx(hass, store)
         data["knx"] = knx
         hass.http.register_view(QuintKnxView(knx, store))
+        autos = QuintAutos(hass, store, knx)
+        data["autos"] = autos
+        hass.http.register_view(QuintAutoView(autos, store))
         _register_services(hass, store)
         data["push"] = QuintPush(hass, store)
         updater = QuintUpdater(hass, store)
@@ -562,6 +687,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data["updater"].start()
     await data["push"].async_start()
     await data["knx"].async_start()
+    await data["autos"].async_start()
     title = entry.data.get("title", "Quint")
     neon = await async_setup_neon(hass, entry)
     js = Path(__file__).parent / "frontend" / "quint-panel.js"
@@ -594,6 +720,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     knx = hass.data.get(DOMAIN, {}).get("knx")
     if knx:
         knx.stop()
+    autos = hass.data.get(DOMAIN, {}).get("autos")
+    if autos:
+        autos.stop()
     guard = hass.data.get(DOMAIN, {}).pop("guard", None)
     if guard:
         frontend.remove_extra_js_url(hass, guard)

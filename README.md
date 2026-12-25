@@ -15,3 +15,21 @@ If the voice does not work on a device, open Settings, AI assistant, Voice check
 **Alexa-style assistant:** after the wake word a bubble at the bottom shows Listening, Thinking and the answer, with a short chime. For 7 seconds after an answer you can keep talking without the wake word. Besides controlling devices you can ask about the home ("Is the kitchen light on?", "Which lights are on?", "How many lights are on?", "What is the temperature in the bedroom?", "Is the front door locked?"), ask for the time, the date and the weather (from a Home Assistant weather entity), and set timers ("set a timer for 10 minutes"; timers run on the device that heard them while the panel is open). Locks, doors and windows can be asked about but never operated by voice. Settings, AI assistant lets you switch the bubble, chime, follow-up and short "OK" confirmations, and choose the voice and speed for each device.
 
 The wake word listener checks itself: a session that never started or sat idle is replaced, and a fresh one starts after each command. Settings, AI assistant, Voice check shows how often that was needed and has a "Restart listener" button.
+
+## Schedules (timed automations)
+
+Settings → **Schedules** (admins, the Quint manager, and every user when an admin switches *Allow all users* on). A schedule has a name, a time of day, the days of the week (none chosen = every day), an optional *only once*, and the devices with what to do: turn on or off, open or close, set a position, brightness or temperature, run a scene or script. Home Assistant lights, shades, climate, switches, fans, scenes and scripts can be chosen, and also the KNX devices and KNX thermostats made in Quint.
+
+The schedules run on the Home Assistant server (checked every 20 seconds), so they work with no panel open. The time is the clock of your home. A run is skipped when Home Assistant is off at that minute. *Run now* tries a schedule at once and shows how many devices worked. Locks, alarm panels and garage, door, gate and window covers are never operated by a schedule. A user with limits only sees the devices that user may use in the picker; the server also refuses devices switched off for that user.
+
+## Own scenes follow your login
+
+The own scenes of a user are kept on the server for that login, so a scene made on one phone shows on the tablet and the PC of the same user. Scenes that were only on one device are moved to the server the first time that device opens the panel.
+
+## Names and order
+
+Settings → Advanced → Names: *Tidy device names* shows "Roller 3 (148)" as "Roller 3" and drops the room name in front of a device name (two devices that would look the same keep their numbers). *Sort by name* lists rooms and devices A to Z with numbers in order. Both can be switched off. The room list shows "N on" for lights, "Active" when something else runs in the room (shades are not counted; media playing, heating or cooling, switches and fans on are), and "Off" otherwise.
+
+## Auto fan (built in) for the KNX thermostat
+
+In the thermostat editor switch on *Use the built-in auto fan*. The card then has an **Auto** button next to Off / 1 / 2 / 3. In Auto the speed follows how far the room is from the setpoint (heating: below it; cooling: above it): 3 speeds start at 0.5, 1.5 and 3 degrees, 2 speeds at 0.5 and 2, 1 speed at 0.5; the fan stops when the room is past the setpoint, and a speed only changes when the room moved a little past its limit. With valve control the fan runs only while a valve is open. Power off switches the fan off; power on lets Auto pick the speed. Choosing a speed or Off by hand in Quint switches Auto off (a speed pressed on a wall switch is not noticed by Quint). It needs the fan speed addresses (1, 2, 3), or a 1 byte fan address together with the fan on / off address.
