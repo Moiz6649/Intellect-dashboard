@@ -18,7 +18,7 @@ The wake word listener checks itself: a session that never started or sat idle i
 
 ## Schedules (timed automations)
 
-Settings → **Schedules** (admins, the Quint manager, and every user when an admin switches *Allow all users* on). A schedule has a name, a time of day, the days of the week (none chosen = every day), an optional *only once*, and the devices with what to do: turn on or off, open or close, set a position, brightness or temperature, run a scene or script. Home Assistant lights, shades, climate, switches, fans, scenes and scripts can be chosen, and also the KNX devices and KNX thermostats made in Quint.
+Settings → **Schedules** (admins, the Quint manager, and every user when an admin switches *Allow all users* on). In the editor the **＋** button adds more schedules on the same page (each with its own time, days and devices); *Copy to a new schedule* starts from the same devices, for example on at 18:00 and off at 23:00. All of them are saved together. A schedule has a name, a time of day, the days of the week (none chosen = every day), an optional *only once*, and the devices with what to do: turn on or off, open or close, set a position, brightness or temperature, run a scene or script. Home Assistant lights, shades, climate, switches, fans, scenes and scripts can be chosen, and also the KNX devices and KNX thermostats made in Quint.
 
 The schedules run on the Home Assistant server (checked every 20 seconds), so they work with no panel open. The time is the clock of your home. A run is skipped when Home Assistant is off at that minute. *Run now* tries a schedule at once and shows how many devices worked. Locks, alarm panels and garage, door, gate and window covers are never operated by a schedule. A user with limits only sees the devices that user may use in the picker; the server also refuses devices switched off for that user.
 
@@ -33,3 +33,7 @@ Settings → Advanced → Names: *Tidy device names* shows "Roller 3 (148)" as "
 ## Auto fan (built in) for the KNX thermostat
 
 In the thermostat editor switch on *Use the built-in auto fan*. The card then has an **Auto** button next to Off / 1 / 2 / 3. In Auto the speed follows how far the room is from the setpoint (heating: below it; cooling: above it): 3 speeds start at 0.5, 1.5 and 3 degrees, 2 speeds at 0.5 and 2, 1 speed at 0.5; the fan stops when the room is past the setpoint, and a speed only changes when the room moved a little past its limit. With valve control the fan runs only while a valve is open. Power off switches the fan off; power on lets Auto pick the speed. Choosing a speed or Off by hand in Quint switches Auto off (a speed pressed on a wall switch is not noticed by Quint). It needs the fan speed addresses (1, 2, 3), or a 1 byte fan address together with the fan on / off address.
+
+## Rooms
+
+The floor buttons on the room page are now rounded buttons that wrap onto more lines instead of squeezing the names, and the room header has **All on** next to **All off** for the lights of the room.

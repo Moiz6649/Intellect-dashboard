@@ -112,7 +112,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.123.0";
+const VER = "1.124.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -650,6 +650,7 @@ h2{font-weight:600;font-size:11px;letter-spacing:2px;text-transform:uppercase;co
 .bigs{font-family:var(--serif);font-size:48px;line-height:1;font-weight:400}.bigs small{display:block;font-family:inherit;font-size:14px;color:#c3cbdb;margin-top:6px}
 .cen{display:flex;align-items:flex-start;gap:18px}
 .btn3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:auto;padding-top:14px}
+.btn3.two{grid-template-columns:repeat(2,1fr)}
 .btn3 button{padding:12px 6px;border-radius:8px;border:1px solid rgba(255,255,255,.28);background:none;font-size:14px;font-weight:500}.btn3 button:active{background:var(--ac);color:#000}
 .cnt{font-family:var(--serif);font-size:56px;line-height:1}
 /* ===== common cards (service pages / custom cards) ===== */
@@ -731,7 +732,10 @@ ha-icon{--mdc-icon-size:24px;display:inline-flex}.tpl{cursor:pointer;min-height:
 .rl .ft{display:none;margin-top:auto;padding-top:20px;color:#b9c2d3;font-size:13px}
 .ah{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
 .ah h1{font-size:46px;margin:0}
-.seg.fl{margin:0 0 14px}
+.seg.fl{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:6px;padding:0;background:none;border:0}
+.seg.fl button{flex:1 1 auto;padding:9px 14px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:#dfe4ee;font-size:13px;font-weight:600;white-space:nowrap;text-align:center}
+.seg.fl button.on{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.34);color:#fff}
+.auch{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}.auch button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--bd);color:#dfe4ee;min-width:74px;max-width:150px}.auch button b{font-size:15px}.auch button small{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}.auch button.on{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.34);color:#fff}.auch button.auadd{align-items:center;justify-content:center;min-width:44px;font-size:22px;font-weight:600}
 .rpv{width:84px;height:52px;border-radius:8px;object-fit:cover;background:rgba(255,255,255,.06);border:1px solid var(--bd);flex:none}
 .ahb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:none}
 .ob2{padding:11px 20px;border-radius:8px;border:1px solid rgba(255,255,255,.32);background:none;font-weight:600;font-size:14px;flex:none}
@@ -3630,8 +3634,8 @@ class QuintDashboard extends HTMLElement {
     if (d.pbfile !== undefined) { const fl = t.files && t.files[0]; if (fl) this._pickBgLocal(fl); t.value = ""; return; }
     if (d.sdf !== undefined && this._sd) { this._sd[d.sdf] = t.value; this._draw(true); return; }
     if (d.adf !== undefined && this._ad) {
-      const i = d.adf.indexOf("|"), k = i < 0 ? d.adf : d.adf.slice(0, i), key = i < 0 ? "" : d.adf.slice(i + 1), x = this._ad.sel[key];
-      if (k === "name") this._ad.name = t.value; else if (k === "time") this._ad.time = t.value;
+      const i = d.adf.indexOf("|"), k = i < 0 ? d.adf : d.adf.slice(0, i), key = i < 0 ? "" : d.adf.slice(i + 1), B = this._auB(), x = B.sel[key];
+      if (k === "name") B.name = t.value; else if (k === "time") B.time = t.value;
       else if (k === "a" && x) { x.a = t.value; if (!AU_V[x.a]) delete x.v; else if (x.v == null) x.v = AU_V[x.a][3]; this._draw(true); }
       else if (k === "v" && x) { const n = parseFloat(t.value); if (isFinite(n)) x.v = n; }
       return;
@@ -5612,31 +5616,52 @@ class QuintDashboard extends HTMLElement {
     this._ktList().forEach((x) => { if (this._rmOk(x.room) && this._svOk("climate")) out.push({ key: "kt:" + x.id, t: "kt", id: x.id, name: x.name || "KNX thermostat", sub: "KNX thermostat", grp: "knx", acts: this._auActs("kt", x.id) }); });
     return out.filter((c) => !D.q || (c.id + " " + c.name).toLowerCase().includes(D.q)).sort((a, b) => this._cmp(a.name, b.name));
   }
+  _auB() { return this._ad.blocks[this._ad.cur] || this._ad.blocks[0]; }
+  _auNew() { return { id: "", name: "", time: "07:00", days: [], once: false, on: true, sel: {} }; }
+  /* what is typed in the open form goes into its schedule before the form changes */
+  _auKeep() { if (!this._ad) return; const R = this.shadowRoot, B = this._auB(), n = R.getElementById("au-name"), tm = R.getElementById("au-time"); if (n) B.name = n.value; if (tm && tm.value) B.time = tm.value; }
+  /* the name and time fields keep their old text when the form changes to another schedule: put the right text in */
+  _auSync() { if (!this._ad) return; const R = this.shadowRoot, B = this._auB(), n = R.getElementById("au-name"), tm = R.getElementById("au-time"); if (n && n.value !== (B.name || "")) n.value = B.name || ""; if (tm && tm.value !== B.time) tm.value = B.time || ""; }
   _auAct(a, v) {
     const L = (this._schl && this._schl.items) || [];
-    if (a === "new") { this._ad = { id: "", name: "", time: "07:00", days: [], once: false, on: true, q: "", sel: {} }; return this._draw(true); }
+    if (this._ad && a !== "new" && a !== "edit") this._auKeep();
+    if (a === "new") { this._ad = { cur: 0, q: "", blocks: [this._auNew()] }; return this._draw(true); }
     if (a === "edit") {
       const x = L.find((y) => y.id === v); if (!x) return;
       const sel = {}; x.items.forEach((it) => { sel[it.t + ":" + it.id] = { ...it }; });
-      this._ad = { id: x.id, name: x.name, time: x.time, days: [...(x.days || [])], once: !!x.once, on: x.on !== false, q: "", sel }; return this._draw(true);
+      this._ad = { cur: 0, q: "", blocks: [{ id: x.id, name: x.name, time: x.time, days: [...(x.days || [])], once: !!x.once, on: x.on !== false, sel }] }; return this._draw(true);
     }
     if (a === "cancel") { this._ad = null; return this._draw(true); }
-    if (a === "day" && this._ad) { const n = +v, s = new Set(this._ad.days); s.has(n) ? s.delete(n) : s.add(n); this._ad.days = [...s].sort(); return this._draw(true); }
-    if (a === "once" && this._ad) { this._ad.once = v === "1"; return this._draw(true); }
-    if (a === "tog" && this._ad) {
+    const D = this._ad, B = D && this._auB();
+    if (a === "day" && D) { const n = +v, s = new Set(B.days); s.has(n) ? s.delete(n) : s.add(n); B.days = [...s].sort(); return this._draw(true); }
+    if (a === "once" && D) { B.once = v === "1"; return this._draw(true); }
+    if (a === "add" && D) { D.blocks.push(this._auNew()); D.cur = D.blocks.length - 1; D.q = ""; this._draw(true); return this._auSync(); }
+    if (a === "copy" && D) { const c = JSON.parse(JSON.stringify(B)); c.id = ""; c.name = ""; D.blocks.push(c); D.cur = D.blocks.length - 1; this._draw(true); return this._auSync(); }
+    if (a === "pick" && D) { D.cur = Math.max(0, Math.min(D.blocks.length - 1, +v)); D.q = ""; this._draw(true); return this._auSync(); }
+    if (a === "rm" && D) { if (D.blocks.length > 1) { D.blocks.splice(+v, 1); D.cur = Math.max(0, Math.min(D.cur, D.blocks.length - 1)); } this._draw(true); return this._auSync(); }
+    if (a === "tog" && D) {
       const c = this._auCands().find((y) => y.key === v); if (!c) return;
-      if (this._ad.sel[v]) delete this._ad.sel[v]; else { const act = c.acts[0], it = { t: c.t, id: c.id, a: act }; if (AU_V[act]) it.v = AU_V[act][3]; this._ad.sel[v] = it; }
+      if (B.sel[v]) delete B.sel[v]; else { const act = c.acts[0], it = { t: c.t, id: c.id, a: act }; if (AU_V[act]) it.v = AU_V[act][3]; B.sel[v] = it; }
       return this._draw(true);
     }
-    if (a === "none" && this._ad) { this._ad.sel = {}; return this._draw(true); }
-    if (a === "save" && this._ad) {
-      const D = this._ad, R = this.shadowRoot, n = R.getElementById("au-name"), tm = R.getElementById("au-time");
-      const name = ((n && n.value) || D.name || "").trim().replace(/[<>"']/g, "").slice(0, 40) || "Schedule", time = (tm && tm.value) || D.time || "", err = (t) => { const e = R.getElementById("au-err"); if (e) e.textContent = t; };
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return err("Choose the time of day");
-      const items = Object.values(D.sel); if (!items.length) return err("Choose at least one device");
-      if (items.some((i) => AU_V[i.a] && !isFinite(i.v))) return err("A value is missing");
-      this._auPost({ op: "save", auto: { id: D.id || this._uid(), name, time, days: D.days, once: D.once, on: D.on, items } }).then((r) => { if (r.err || !r.ok) return err(r.err || "Not saved"); this._ad = null; this._toast("Schedule saved"); this._last = null; this._draw(true); });
-      return;
+    if (a === "none" && D) { B.sel = {}; return this._draw(true); }
+    if (a === "save" && D) {
+      const R = this.shadowRoot, err = (t) => { const e = R.getElementById("au-err"); if (e) e.textContent = t; };
+      for (let i = 0; i < D.blocks.length; i++) {
+        const b = D.blocks[i], at = D.blocks.length > 1 ? "Schedule " + (i + 1) + ": " : "", bad = (m) => { D.cur = i; this._draw(true); setTimeout(() => err(at + m), 30); };
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.time || "")) return bad("choose the time of day");
+        if (!Object.keys(b.sel).length) return bad("choose at least one device");
+        if (Object.values(b.sel).some((x) => AU_V[x.a] && !isFinite(x.v))) return bad("a value is missing");
+      }
+      const run = async () => {
+        for (const b of D.blocks) {
+          const name = (b.name || "").trim().replace(/[<>"']/g, "").slice(0, 40) || "Schedule " + b.time;
+          const r = await this._auPost({ op: "save", auto: { id: b.id || this._uid(), name, time: b.time, days: b.days, once: b.once, on: b.on, items: Object.values(b.sel) } });
+          if (r.err || !r.ok) { err(r.err || "Not saved"); return; }
+        }
+        const n = D.blocks.length; this._ad = null; this._toast(n > 1 ? n + " schedules saved" : "Schedule saved"); this._last = null; this._draw(true);
+      };
+      run(); return;
     }
     if (a === "del") { if (this._auDel !== v) { this._auDel = v; this._last = null; this._draw(true); return; } this._auDel = null; this._auPost({ op: "del", id: v }).then(() => { this._last = null; this._draw(true); }); return; }
     if (a === "on") { const x = L.find((y) => y.id === v); if (!x) return; x.on = !x.on; this._last = null; this._draw(true); this._auPost({ op: "on", id: v, on: x.on }).then(() => { this._last = null; this._draw(true); }); return; }
@@ -5644,26 +5669,29 @@ class QuintDashboard extends HTMLElement {
   }
   _auDialog() {
     const D = this._ad; if (!D) return "";
-    const E = (t) => this._esc(t), C = this._auCands(), DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], n = Object.keys(D.sel).length;
+    const E = (t) => this._esc(t), B = this._auB(), C = this._auCands(), DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], n = Object.keys(B.sel).length, many = D.blocks.length > 1;
     const GN = { lights: "Lights", shades: "Shades", climate: "Climate", media: "Media", knx: "KNX", switch: "Switches", fan: "Fans", input_boolean: "Switches", scene: "Scenes", script: "Scripts" };
     const shown = new Set(C.map((c) => c.key));
-    const picked = Object.keys(D.sel).filter((k) => !shown.has(k)).map((k) => ({ key: k, t: D.sel[k].t, id: D.sel[k].id, name: D.sel[k].id, sub: "not in the list", grp: "x", acts: this._auActs(D.sel[k].t, D.sel[k].id, ((this._kdList().find((y) => y.id === D.sel[k].id) || {}).kind)) }));
+    const picked = Object.keys(B.sel).filter((k) => !shown.has(k)).map((k) => ({ key: k, t: B.sel[k].t, id: B.sel[k].id, name: B.sel[k].id, sub: "not in the list", grp: "x", acts: this._auActs(B.sel[k].t, B.sel[k].id, ((this._kdList().find((y) => y.id === B.sel[k].id) || {}).kind)) }));
     const grp = {}; C.concat(picked).slice(0, 220).forEach((c) => { (grp[c.grp] = grp[c.grp] || []).push(c); });
     const rows = Object.keys(grp).map((g) => `<div class="gtl">${E(GN[g] || g)}</div>` + grp[g].map((c) => {
-      const x = D.sel[c.key], v = x && AU_V[x.a];
+      const x = B.sel[c.key], v = x && AU_V[x.a];
       return `<div class="srow2" style="flex-wrap:wrap"><div class="grow"><div class="nm2">${E(c.name)}</div><div class="lbl">${E(c.sub)}</div></div><button class="sw ${x ? "on" : ""}" data-au="tog|${E(c.key)}"></button>` +
         (x ? `<div style="flex-basis:100%;display:flex;gap:8px;align-items:center;margin-top:4px"><select data-adf="a|${E(c.key)}" style="flex:1">${c.acts.map((a) => `<option value="${a}" ${x.a === a ? "selected" : ""}>${AU_N[a]}</option>`).join("")}</select>${v ? `<input type="number" data-adf="v|${E(c.key)}" min="${v[1]}" max="${v[2]}" step="${v[0] === "°" ? 0.5 : 1}" value="${x.v == null ? v[3] : x.v}" style="width:84px"><span class="lbl">${v[0]}</span>` : ""}</div>` : "") + `</div>`;
     }).join("")).join("");
-    return `<div class="ov"><div class="dlg"><h1 style="font-size:28px">${D.id ? "Edit schedule" : "New schedule"}</h1>
-      <input type="text" id="au-name" data-adf="name" placeholder="Name, e.g. Lights on at sunset" value="${E(D.name)}" maxlength="40">
-      <div class="lbl" style="margin:12px 0 4px">Time of day</div><input type="time" id="au-time" data-adf="time" value="${E(D.time)}">
-      <div class="lbl" style="margin:12px 0 4px">Days · none chosen means every day</div><div class="seg sm" style="flex-wrap:wrap">${DN.map((d, i) => `<button class="${D.days.includes(i) ? "on" : ""}" data-au="day|${i}">${d}</button>`).join("")}</div>
-      <div class="srow2" style="margin-top:10px"><div class="grow"><div class="nm2">Only once</div><div class="lbl">runs the next time it is due, then switches itself off</div></div><button class="sw ${D.once ? "on" : ""}" data-au="once|${D.once ? 0 : 1}"></button></div>
+    const chips = `<div class="auch">${D.blocks.map((b, i) => `<button class="${i === D.cur ? "on" : ""}" data-au="pick|${i}"><b>${E(b.time || "--:--")}</b><small>${E(b.name || (Object.keys(b.sel).length + " device" + (Object.keys(b.sel).length === 1 ? "" : "s")))}</small></button>`).join("")}<button class="auadd" data-au="add|" title="Add another schedule">＋</button></div>`;
+    return `<div class="ov"><div class="dlg"><h1 style="font-size:28px">${B.id ? "Edit schedule" : many ? "New schedules" : "New schedule"}</h1>
+      ${chips}
+      <div class="lbl" style="margin:4px 0 0">${many ? "Schedule " + (D.cur + 1) + " of " + D.blocks.length + " · " : ""}tap ＋ to add another one, they are all saved together</div>
+      <input type="text" id="au-name" data-adf="name" placeholder="Name, e.g. Lights on at sunset" value="${E(B.name)}" maxlength="40" style="margin-top:10px">
+      <div class="lbl" style="margin:12px 0 4px">Time of day</div><input type="time" id="au-time" data-adf="time" value="${E(B.time)}">
+      <div class="lbl" style="margin:12px 0 4px">Days · none chosen means every day</div><div class="seg sm" style="flex-wrap:wrap">${DN.map((d, i) => `<button class="${B.days.includes(i) ? "on" : ""}" data-au="day|${i}">${d}</button>`).join("")}</div>
+      <div class="srow2" style="margin-top:10px"><div class="grow"><div class="nm2">Only once</div><div class="lbl">runs the next time it is due, then switches itself off</div></div><button class="sw ${B.once ? "on" : ""}" data-au="once|${B.once ? 0 : 1}"></button></div>
       <div class="lbl" style="margin:12px 0 4px">Devices · ${n} selected</div><input type="text" data-adq placeholder="Search" value="${E(D.q)}">
-      <div class="btns" style="margin:8px 0"><button data-au="none|">Clear</button></div>
-      <div style="max-height:34vh;overflow:auto">${rows || '<div class="lbl">No devices found.</div>'}</div>
+      <div class="btns" style="margin:8px 0"><button data-au="none|">Clear</button>${B.id ? "" : `<button data-au="copy|">Copy to a new schedule</button>`}${many ? `<button data-au="rm|${D.cur}">Remove this schedule</button>` : ""}</div>
+      <div style="max-height:30vh;overflow:auto">${rows || '<div class="lbl">No devices found.</div>'}</div>
       <div class="lbl" style="margin-top:8px">Locks, alarms, garage doors, door and window covers are never operated by a schedule.</div>
-      <div class="err" id="au-err"></div><div class="btns"><button data-au="cancel|">Cancel</button><button class="pri" data-au="save|">Save schedule</button></div></div></div>`;
+      <div class="err" id="au-err"></div><div class="btns"><button data-au="cancel|">Cancel</button><button class="pri" data-au="save|">${many ? "Save " + D.blocks.length + " schedules" : "Save schedule"}</button></div></div></div>`;
   }
   _scList() {
     const D = this._sd, ok = ["lights", "shades", "climate", "media"];
@@ -6361,7 +6389,7 @@ class QuintDashboard extends HTMLElement {
     }
     if (this._ktCards(rid)) body += `<div class="dvh"><span>Thermostats</span></div>${this._ktCards(rid)}`;
     { const A = this._devRoomCards(rid), L = A.filter((d) => !d.kd), dashM = this._hmx().on && this._hmx().style === "dash"; if (L.length) body += `<div class="dvh"><span>Devices</span></div>${this._devGrid(L, false)}`; body += this._kdGroups(A.filter((d) => d.kd), false, 0, () => dashM); }
-    return `<div class="area"><div class="rl">${this._brand()}<div class="cap rcap">Rooms</div>${floorBar}<div class="rlist">${list}</div><div class="ft"><span class="tm">@@T@@</span>${wx ? " · " + wx.s : ""}</div></div><div class="rm2"><div class="ah"><div><h1>${E(room.name)}</h1>${sub ? `<div class="sub">${E(sub)}</div>` : ""}</div>${lights.length ? `<div class="ahb"><button class="ob2" data-act="light.turn_off" data-e="${lights.join(",")}">All off</button></div>` : ""}</div>${chips}${body}</div></div>`;
+    return `<div class="area"><div class="rl">${this._brand()}<div class="cap rcap">Rooms</div>${floorBar}<div class="rlist">${list}</div><div class="ft"><span class="tm">@@T@@</span>${wx ? " · " + wx.s : ""}</div></div><div class="rm2"><div class="ah"><div><h1>${E(room.name)}</h1>${sub ? `<div class="sub">${E(sub)}</div>` : ""}</div>${lights.length ? `<div class="ahb"><button class="ob2" data-act="light.turn_on" data-e="${lights.join(",")}">All on</button><button class="ob2" data-act="light.turn_off" data-e="${lights.join(",")}">All off</button></div>` : ""}</div>${chips}${body}</div></div>`;
   }
   /* ---------- camera wall: one screen with 1 to 32 cameras ---------- */
   _wallCfg() { const w = this._c.wall || {}; return { n: Math.max(1, Math.min(32, Math.round(+w.n) || 4)), ids: Array.isArray(w.ids) ? w.ids : [], live: w.live !== false, max: [4, 8, 12, 16].includes(+w.max) ? +w.max : 0, names: w.names !== false }; }
