@@ -47,3 +47,8 @@ A device with an **appliance type** (pump, irrigation, washing machine, fan...) 
 ## Back key and the keypad
 
 When a text field is being edited and the on-screen keypad is up, the back key closes the keypad only; the window or page stays. A second back key closes the window as before.
+
+## A light that is really something else, and the back key
+
+- A light entity that you gave another type (for example Irrigation) now shows that type on its card, has a plain on/off switch that works, and is listed in the schedule picker and the scene list.
+- Back with the keypad up: the back key now closes the keypad first, also in apps whose window does not shrink when the keypad opens (a focused text field counts as keypad up), and also when your own app calls `window.quintBack()`. If the keypad was already closed by the system while the field kept focus, one extra back press may be needed.

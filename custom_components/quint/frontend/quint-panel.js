@@ -126,7 +126,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.128.0";
+const VER = "1.129.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -3553,7 +3553,8 @@ class QuintDashboard extends HTMLElement {
     try { history.pushState({ qn: 0 }, ""); } catch (e) {}
     this._pop = (e) => this._onPop(e);
     window.addEventListener("popstate", this._pop);
-    this._kbNote(); this._kbR = () => this._kbNote(); window.addEventListener("resize", this._kbR);
+    this._kbNote(); this._kbR = () => { if (this._kbFocus()) this._kbSaw = true; this._kbNote(); }; window.addEventListener("resize", this._kbR);
+    if (this.shadowRoot && !this._kbFi) { this._kbFi = () => { this._kbSaw = false; this._kbNote(); }; this.shadowRoot.addEventListener("focusin", this._kbFi); }
   }
   _hOff() { this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; if (this._kbR) window.removeEventListener("resize", this._kbR); this._kbR = null; }
   _ov() { return !!(this._cam || this._more || this._pers || this._nc || this._dlg || this._sd || this._dsh || this._kdOpen || this._kdImp || this._ktOpen || this._ad || this._voOpen || this._gpOpen || this._icOpen || this._spOpen || this._g2Open || this._icMsg || this._icSayOv); }
@@ -3572,6 +3573,7 @@ class QuintDashboard extends HTMLElement {
   }
   /* for an app of your own: window.quintBack() takes one step back inside Quint and answers true; false means Quint is at its start, so the app may close */
   _backJs() {
+    if (this._kbOpen()) { try { this.shadowRoot.activeElement.blur(); } catch (e) {} return true; }   /* the keypad first */
     if (this._ov()) { this._ovClose(); return true; }
     const par = this._parentOf(this._v);
     if (par) { const { p, ...x } = par; this._nav(p, x, true); return true; }
@@ -3581,7 +3583,8 @@ class QuintDashboard extends HTMLElement {
   /* the keypad: a text field is being edited and the on-screen keyboard is up (the window got shorter than it was) */
   _kbFocus() { const a = this.shadowRoot && this.shadowRoot.activeElement; return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "file", "color", "time", "date", "datetime-local", "month", "week"].includes(a.type))); }
   _kbNote() { const v = window.visualViewport, h = Math.max(window.innerHeight || 0, v ? v.height : 0); if (!this._kbBase || !this._kbFocus() || h > this._kbBase) this._kbBase = h; }
-  _kbOpen() { if (!this._kbFocus()) return false; const v = window.visualViewport, h = Math.min(window.innerHeight || 1e9, v ? v.height : 1e9); return !this._kbBase || h < this._kbBase - 100; }
+  /* open when the window is shorter than it was; when the window never changes size (some apps let the keypad cover the page) a text field that has the focus counts as keypad up */
+  _kbOpen() { if (!this._kbFocus()) return false; const v = window.visualViewport, h = Math.min(window.innerHeight || 1e9, v ? v.height : 1e9); if (this._kbBase && h < this._kbBase - 100) return true; return !this._kbSaw; }
   _onPop(e) {
     if (this._kbOpen()) {   /* back with the keypad up closes the keypad only, the window stays */
       const a = this.shadowRoot.activeElement; try { a.blur(); } catch (er) {}
@@ -4048,7 +4051,7 @@ class QuintDashboard extends HTMLElement {
     if (!s) return `<div class="card"><div class="nm">${it.name || id}</div><div class="st">Entity not found</div></div>`;
     if (st === "auto" && this._svcOf(id)) return this._card(id);
     const d = id.split(".")[0], a = s.attributes, n = it.name || a.friendly_name || id, on = !OFF.includes(s.state);
-    const hd = (t) => `<div class="row"><div class="bdg" style="--c:${SV.more.c}">${ICONS[it.icon] || SV.more.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${t}</div></div>`;
+    const kl = this._c.kinds && KINDS[this._c.kinds[id]], hd = (t) => `<div class="row"><div class="bdg" style="--c:${SV.more.c}">${ICONS[it.icon] || SV.more.i}</div><div class="grow"><div class="nm">${n}</div><div class="st">${kl ? this._esc(kl[0]) + " · " : ""}${t}</div></div>`;
     const b = (act, l) => `<button data-act="${act}" data-e="${id}">${l}</button>`;
     const tog = `<button class="sw ${on ? "on" : ""}" data-act="homeassistant.toggle" data-e="${id}"></button>`;
     const val = `${s.state} ${a.unit_of_measurement || ""}`;
@@ -4067,7 +4070,7 @@ class QuintDashboard extends HTMLElement {
     if (d === "water_heater") { const t = a.temperature || 50; return `${C(on)}${hd(s.state + " · now " + (a.current_temperature ?? "–") + "°")}<div class="nm">${t}°</div></div><div class="btns">${b2("water_heater.set_temperature", "−", t - 1)}${b2("water_heater.set_temperature", "+", t + 1)}</div></div>`; }
     if (d === "alarm_control_panel") return `${C(s.state !== "disarmed")}${hd(s.state.replace(/_/g, " "))}</div><div class="btns">${b("alarm_control_panel.alarm_disarm", "Disarm")}${b("alarm_control_panel.alarm_arm_home", "Home")}${b("alarm_control_panel.alarm_arm_away", "Away")}</div></div>`;
     if (d === "weather") return `${C(1)}${hd(s.state)}<div class="nm">${a.temperature ?? "–"}${a.temperature_unit || "°"}</div></div></div>`;
-    if (["switch", "input_boolean", "automation", "valve", "siren", "remote", "group"].includes(d)) return `${C(on)}${hd(s.state)}${tog}</div></div>`;
+    if (["switch", "input_boolean", "automation", "valve", "siren", "remote", "group"].includes(d) || (d === "light" && kl)) return `${C(on)}${hd(s.state)}${tog}</div></div>`;
     return `${C(s.state === "on")}${hd(d.replace(/_/g, " "))}<div class="nm">${val}</div></div></div>`;
     function b2(act, l, v) { return `<button data-act="${act}" data-e="${id}" data-x='{"temperature":${v}}'>${l}</button>`; }
   }
@@ -5672,8 +5675,9 @@ class QuintDashboard extends HTMLElement {
     const H = this._h.states, D = this._ad, out = [], ok = ["lights", "shades", "climate", "media"];
     Object.keys(H).forEach((i) => {
       const d = i.split(".")[0];
-      if (!(ok.includes(this._svcOf(i)) || ["switch", "fan", "input_boolean", "scene", "script"].includes(d)) || (this._c.hide || []).includes(i) || !this._entOk(i)) return;
-      out.push({ key: "e:" + i, t: "e", id: i, name: this._nm(i), sub: H[i].state, grp: this._svcOf(i) || d, acts: this._auActs("e", i) });
+      const kd = this._c.kinds && KINDS[this._c.kinds[i]];
+      if (!(ok.includes(this._svcOf(i)) || ["switch", "fan", "input_boolean", "scene", "script", "humidifier", "siren"].includes(d) || (kd && ["light", "cover", "climate", "media_player"].includes(d))) || (this._c.hide || []).includes(i) || !this._entOk(i)) return;
+      out.push({ key: "e:" + i, t: "e", id: i, name: this._nm(i), sub: (kd ? kd[0] + " · " : "") + H[i].state, grp: kd ? kd[0] : this._svcOf(i) || d, acts: this._auActs("e", i) });
     });
     this._kdList().forEach((x) => { if (["light", "switch", "shutter"].includes(x.kind) && this._rmOk(x.room)) out.push({ key: "kd:" + x.id, t: "kd", id: x.id, name: x.name || "KNX device", sub: "KNX " + x.kind, grp: "knx", acts: this._auActs("kd", x.id, x.kind) }); });
     this._ktList().forEach((x) => { if (this._rmOk(x.room) && this._svOk("climate")) out.push({ key: "kt:" + x.id, t: "kt", id: x.id, name: x.name || "KNX thermostat", sub: "KNX thermostat", grp: "knx", acts: this._auActs("kt", x.id) }); });
@@ -5758,7 +5762,7 @@ class QuintDashboard extends HTMLElement {
   }
   _scList() {
     const D = this._sd, ok = ["lights", "shades", "climate", "media"];
-    return Object.keys(this._h.states).filter((i) => (ok.includes(this._svcOf(i)) || ["switch", "fan", "input_boolean"].includes(i.split(".")[0])) && !this._c.hide.includes(i) && this._entOk(i) && (!D.room || this._roomOf(i) === D.room) && (!D.q || (i + " " + this._nm(i)).toLowerCase().includes(D.q)));
+    return Object.keys(this._h.states).filter((i) => (ok.includes(this._svcOf(i)) || ["light", "cover", "climate", "media_player", "switch", "fan", "input_boolean"].includes(i.split(".")[0])) && !this._c.hide.includes(i) && this._entOk(i) && (!D.room || this._roomOf(i) === D.room) && (!D.q || (i + " " + this._nm(i)).toLowerCase().includes(D.q)));
   }
   _scDialog() {
     const D = this._sd; if (!D) return "";
