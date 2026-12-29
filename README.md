@@ -58,6 +58,10 @@ When a text field is being edited and the on-screen keypad is up, the back key c
 Settings, KNX thermostat, "All thermostats together":
 
 - **Same limits for all**: one lowest and highest setpoint for every KNX thermostat. It is written into each thermostat, so the + and − buttons, voice commands and schedules all stay inside it. The range fields in a thermostat's own window are locked while it is on.
-- **One setpoint for all**: when you set the setpoint of one KNX thermostat (also the comfort, standby, economy and frost setpoints), every other KNX thermostat that has that setpoint gets the same value. Schedules that set a temperature do the same.
+- **One setpoint for all**: when you set the setpoint of one KNX thermostat, every other KNX thermostat that has that setpoint gets the same value. Schedules that set a temperature do the same.
 
 This works for thermostats written through KNX group addresses and for Quint's built-in setpoint. A thermostat whose setpoint is a Home Assistant entity is not linked.
+
+## Simpler thermostat window
+
+The KNX thermostat window no longer has "Setpoints of the modes" and "Information and switches" (comfort, standby, economy and frost setpoints, humidity, valve output, window contact, presence, heating and cooling active, outdoor and floor temperature, child lock, boost). Addresses already saved for them are removed when you open Quint as admin or save a thermostat. The valves still follow the setpoint and room temperature, but no longer close for a window contact.

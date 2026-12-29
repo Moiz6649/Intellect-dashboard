@@ -112,6 +112,7 @@ def fan_speeds(t) -> list:
 CTL_IN = ("temp", "target", "onoff", "hc", "window")   # what a valve control reads
 FAN_ALL = ("fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2")   # every fan address and valve that is switched off with the thermostat
 FAN_BITS = ("fan_auto", "fan_1", "fan_2", "fan_3")      # fan speeds by 1-bit addresses: only one of them can be on
+GONE_FUNCS = ("sp_comfort", "sp_standby", "sp_eco", "sp_frost", "hum", "valve", "window", "presence", "heat_st", "cool_st", "outdoor", "floor", "lock", "boost")   # no longer offered: dropped when a thermostat is saved
 SP_DEFAULT = 21.0   # the built-in setpoint of a thermostat until somebody sets it
 VALVES = ("vcmd", "vcmd2")                              # the valve commands (an FCU can have two)
 
@@ -157,7 +158,7 @@ def clean_kt(raw) -> list:
         seen.add(t["id"])
         slots = {}
         for fn, sl in (t.get("s") or {}).items() if isinstance(t.get("s"), dict) else []:
-            if fn not in FUNCS or not isinstance(sl, dict):
+            if fn not in FUNCS or fn in GONE_FUNCS or not isinstance(sl, dict):
                 continue
             row = {}
             for k in ("w", "r"):

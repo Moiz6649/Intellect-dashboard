@@ -107,6 +107,7 @@ const KINDS = {
   charger: ["EV charger", "other", "Appliances"], tvplug: ["TV or audio power", "other", "Appliances"], computer: ["Computer or server", "other", "Appliances"], appliance: ["Other appliance", "other", "Appliances"], misc: ["Other device", "other", "Other"],
 };
 /* the icon of the tab that an appliance type gets */
+const KT_GONE = ["sp_comfort", "sp_standby", "sp_eco", "sp_frost", "hum", "valve", "window", "presence", "heat_st", "cool_st", "outdoor", "floor", "lock", "boost"];
 const KIND_IC = { plug: "power-socket-eu", fan: "fan", vent: "hvac", extractor: "range-hood", heater: "radiator", towel: "radiator", boiler: "water-boiler", pump: "pump", pool: "pool", irrig: "sprinkler", washer: "washing-machine", dryer: "tumble-dryer", dishwasher: "dishwasher", oven: "stove", coffee: "coffee-maker", kettle: "kettle", fridge: "fridge", dehumid: "air-humidifier-off", humid: "air-humidifier", purifier: "air-purifier", charger: "ev-station", tvplug: "television", computer: "server", appliance: "toy-brick-outline" };
 const SET_I = {
   sched: ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
@@ -126,7 +127,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.130.0";
+const VER = "1.131.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2120,7 +2121,7 @@ class QuintDashboard extends HTMLElement {
       d.name = String(d.name || "").replace(/[<>&"'\\]/g, "").trim().slice(0, 40) || "Thermostat";
       if (!Object.keys(d.s || {}).length) return this._toast("Enter at least one group address first");
       const L = this._ktList(), i = L.findIndex((y) => y.id === d.id);
-      c.kt = i >= 0 ? L.map((y) => (y.id === d.id ? d : y)) : [...L, d]; this._ktApplyAll();
+      c.kt = i >= 0 ? L.map((y) => (y.id === d.id ? d : y)) : [...L, d]; this._ktApplyAll(); this._ktStrip();
       this._ktOpen = false; this._ktD = null; this._kxt = 0; this._last = null; this._save(true); this._toast("Saved " + d.name); return this._draw(true);
     }
     else if (a === "kdadd") { const w = this._kdNew || {}; this._kdNew = { kind: w.kind || "light", name: "", room: "", s: {} }; this._kdEdId = null; this._kdOpen = true; this._kdImp = null; }
@@ -2145,7 +2146,7 @@ class QuintDashboard extends HTMLElement {
       const im = this._kdImp || {}, L = this._kdList(), chosen = (im.items || []).filter((it) => it.inc), take = chosen.filter((it) => it.kind !== "thermostat").slice(0, Math.max(0, KD_MAX - L.length)), over = chosen.filter((it) => it.kind !== "thermostat").length - take.length;
       const KT = this._ktList(), usedT = new Set(KT.map((x) => x.id)), addT = chosen.filter((it) => it.kind === "thermostat").slice(0, Math.max(0, 20 - KT.length)).map((it) => { let id; do id = "k" + Math.random().toString(36).slice(2, 8); while (usedT.has(id)); usedT.add(id); return { id, name: (it.name || "").trim().replace(/[<>&"'\\]/g, "").slice(0, 40) || "Thermostat", room: it.room || im.room || "", s: it.s }; });
       if (!take.length && !addT.length) return this._toast("Nothing chosen");
-      if (addT.length) { c.kt = [...KT, ...addT]; this._ktApplyAll(); }
+      if (addT.length) { c.kt = [...KT, ...addT]; this._ktApplyAll(); this._ktStrip(); }
       const used = new Set(L.map((x) => x.id)), add = take.map((it) => { let id; do id = "d" + Math.random().toString(36).slice(2, 8); while (used.has(id)); used.add(id);
         const x = { id, kind: it.kind, name: (it.name || "").trim().replace(/[<>&"'\\]/g, "").slice(0, 40) || it.kind, room: it.room || im.room || "", home: true, s: it.s }; if (it.kind === "sensor") x.unit = ""; if (it.kind === "binary") x.cls = it.cls || "generic"; if (it.kind === "scene") x.sn = it.sn || 1; return x; });
       if (add.length) c.kd = [...L, ...add]; this._kdImp = null; this._kxt = 0; this._dvk = null; this._save(true); const nT = addT.length, nA = add.length; this._toast("Added " + [nA ? nA + " KNX device" + (nA === 1 ? "" : "s") : "", nT ? nT + " thermostat" + (nT === 1 ? "" : "s") : ""].filter(Boolean).join(" and ") + (over > 0 ? ". " + over + " did not fit: the limit is " + KD_MAX + " devices" : ""));
@@ -2267,6 +2268,7 @@ class QuintDashboard extends HTMLElement {
     Object.values(this._c.custom).flat().forEach((it) => { if (!it.uid) { it.uid = this._uid(); ch = true; } });
     if (this._c.kinds && this._admin() && this._kindSync()) ch = true;
     if (this._c.ktAll && this._admin() && this._ktApplyAll()) ch = true;
+    if (this._c.kt && this._admin() && this._ktStrip()) ch = true;
     if (ch && this._admin()) this._save();
     if (this._h && !this._c.rooms.length) this._importRooms(false);
     this._loaded = true;
@@ -2661,6 +2663,8 @@ class QuintDashboard extends HTMLElement {
     ["fan_on", "Fan on / off", 1, 5, "1 bit: 0 switches the fan off", "bool"], ["fan_auto", "Fan auto", 1, 5, "1 bit: 1 = automatic fan", "bool"], ["fan_1", "Fan speed 1", 1, 5, "1 bit: 1 = speed 1", "bool"], ["fan_2", "Fan speed 2", 1, 5, "1 bit: 1 = speed 2", "bool"], ["fan_3", "Fan speed 3", 1, 5, "1 bit: 1 = speed 3", "bool"]]; }
   _ktTypes() { return [["bool", "1 bit · DPT 1"], ["temp", "Temp · 9.001"], ["percent", "Percent · 5.001"], ["humidity", "Humidity · 9.007"], ["mode", "Mode · 20.102"], ["u8", "1 byte · 5.010"], ["s8", "Signed · 6.010"]]; }
   _ktGA(x) { return /^(\d{1,2}\/\d{1,2}\/\d{1,3}|\d{1,2}\/\d{1,4})$/.test(String(x || "")); }
+  /* the setpoints of the modes and the information / switch addresses are gone from the thermostat window: stored ones are removed */
+  _ktStrip() { let ch = false; (Array.isArray(this._c.kt) ? this._c.kt : []).forEach((t) => { if (t && t.s) KT_GONE.forEach((f) => { if (t.s[f]) { delete t.s[f]; ch = true; } }); }); return ch; }
   _ktList() { return Array.isArray(this._c.kt) ? this._c.kt.filter((t) => t && t.id) : []; }
   _ktSel() { const L = this._ktList(), k = (this._pick || {}).ktsel; return L.find((t) => t.id === k) || L[0] || null; }
   /* c.ktAll = {lim: one setpoint range for every KNX thermostat, min, max, link: a setpoint set on one thermostat is set on all} */
@@ -2881,7 +2885,7 @@ class QuintDashboard extends HTMLElement {
       row("Use the built-in auto fan", "on: an Auto button appears next to the fan speeds. In Auto, Quint picks the speed from how far the room is from the setpoint: far away = fast, close = slow, reached = off. It needs the fan speed addresses (speed 1, 2, 3). With valve control the fan runs only while a valve is open. Choosing a speed by hand switches Auto off", tg(!!t.fanAuto, `data-s="ktfa|${E(t.id)}"`)) +
       `<div class="lbl" style="margin:14px 4px 6px"><b>Temperature, setpoint, on / off, fan speed</b></div>` + this._KF().filter((f) => f[3] === 0 && !(t.spOwn && f[0] === "target") && !(t.onOwn && f[0] === "onoff")).map(one).join("") + `<div class="lbl" style="margin:14px 4px 6px"><b>Valves</b></div>` + valve + this._KF().filter((f) => f[3] === 4).map(one).join("") +
       grp(5, "Fan by 1-bit addresses (instead of the 1 byte fan speed)") +
-      (["fan_auto", "fan_1", "fan_2", "fan_3"].some((f) => ((t.s || {})[f] || {}).w) ? row("Fan speed when switched on", "when the thermostat is switched on the fan starts at this speed. Off on the card switches every speed off", `<select ${at("fanOn")} style="width:200px"><option value="">${((t.s || {}).fan_1 || {}).w ? "Speed 1" : "The lowest speed"} (default)</option>${[["fan_auto", "Auto"], ["fan_2", "Speed 2"], ["fan_3", "Speed 3"]].filter(([f]) => ((t.s || {})[f] || {}).w).map(([f, n]) => `<option value="${f}" ${t.fanOn === f ? "selected" : ""}>${n}</option>`).join("")}<option value="last" ${t.fanOn === "last" ? "selected" : ""}>The last speed used</option></select>`) : "") + grp(1, "Operation mode") + grp(2, "Setpoints of the modes") + grp(3, "Information and switches") +
+      (["fan_auto", "fan_1", "fan_2", "fan_3"].some((f) => ((t.s || {})[f] || {}).w) ? row("Fan speed when switched on", "when the thermostat is switched on the fan starts at this speed. Off on the card switches every speed off", `<select ${at("fanOn")} style="width:200px"><option value="">${((t.s || {}).fan_1 || {}).w ? "Speed 1" : "The lowest speed"} (default)</option>${[["fan_auto", "Auto"], ["fan_2", "Speed 2"], ["fan_3", "Speed 3"]].filter(([f]) => ((t.s || {})[f] || {}).w).map(([f, n]) => `<option value="${f}" ${t.fanOn === f ? "selected" : ""}>${n}</option>`).join("")}<option value="last" ${t.fanOn === "last" ? "selected" : ""}>The last speed used</option></select>`) : "") + grp(1, "Operation mode") +
       `<div class="btns" style="justify-content:flex-end;margin-top:12px;position:sticky;bottom:-1px;padding:10px 0 4px;background:#1a2136"><button data-s="ktclose|1">Cancel</button><button class="pri" data-s="ktsave|1">Save</button></div></div></div>`;
   }
   _kdSheet() {
@@ -7425,7 +7429,7 @@ class QuintDashboard extends HTMLElement {
         (() => { const A = this._ktAll(), tgl = (on, a) => `<button class="sw ${on ? "on" : ""}" ${a}></button>`; return sec("All thermostats together", "one setpoint range, and one setpoint for all",
           row("Same limits for all", "one lowest and highest setpoint for every KNX thermostat. It replaces the range of each thermostat", tgl(A.lim, 'data-s="ktall|lim"')) +
           (A.lim ? row("Lowest and highest", "in degrees. The + and − buttons, voice commands and schedules stay inside it", `<div class="kte"><input class="kn" type="text" inputmode="decimal" data-ktal="min" value="${A.mn}"><input class="kn" type="text" inputmode="decimal" data-ktal="max" value="${A.mx}"></div>`) : "") +
-          row("One setpoint for all", "when you change the setpoint of one thermostat, all the others follow (comfort, standby, economy and frost setpoints as well)", tgl(A.link, 'data-s="ktall|link"'))); })() +
+          row("One setpoint for all", "when you change the setpoint of one thermostat, all the others follow", tgl(A.link, 'data-s="ktall|link"'))); })() +
         (L.length ? L.map((x) => { const n = Object.values(x.s || {}).reduce((m, f) => m + (f.w ? 1 : 0) + (f.r ? 1 : 0), 0), vv = ["vcmd", "vcmd2"].filter((f) => ((x.s || {})[f] || {}).w).length, fb = ["fan", "fan_on", "fan_auto", "fan_1", "fan_2", "fan_3"].some((f) => (x.s || {})[f]);
           return row("🌡 " + E(x.name || "Thermostat"), E([rn[x.room] || "no room", n + " address" + (n === 1 ? "" : "es"), vv ? vv + " valve" + (vv === 1 ? "" : "s") + (x.vctl ? " controlled" : "") : "", fb ? "fan" : ""].filter(Boolean).join(" · ")), `<div class="btns" style="margin:0;justify-content:flex-end"><button data-s="ktedit|${E(x.id)}">Edit</button><button data-s="ktdel|${E(x.id)}">Delete</button></div>`); }).join("")
           : '<div class="lbl" style="padding:6px 4px 12px">No thermostat yet. Press Add to make the first one.</div>'));
