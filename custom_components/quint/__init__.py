@@ -15,7 +15,7 @@ from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
 from .knx import FUNCS as KNX_FUNCS, KD_KINDS, QuintKnx, clean_kd, clean_kt, is_ga
 from .automations import QuintAutos
-from .util import clean_perms, clean_scenes, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
+from .util import clean_perms, kt_all, clean_scenes, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
 
 
 class QuintConfigView(HomeAssistantView):
@@ -46,6 +46,8 @@ class QuintConfigView(HomeAssistantView):
                 data[key] = old[key]
             else:
                 data.pop(key, None)
+        if "ktAll" in data:
+            data["ktAll"] = {k: v for k, v in kt_all(data).items()}
         if isinstance(data.get("thermo"), dict):
             data["thermo"]["map"] = clean_thermo_map(data["thermo"].get("map"))
             data["thermo"]["cond"] = clean_thermo_cond(data["thermo"].get("cond"))

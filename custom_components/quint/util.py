@@ -349,3 +349,34 @@ def clean_scenes(raw) -> list:
             }
         )
     return [x for x in out if x["id"] and x["name"]]
+
+
+def kt_all(cfg) -> dict:
+    """The shared settings of all KNX thermostats: {lim, min, max, link} (set in Settings, KNX thermostats)."""
+    a = (cfg or {}).get("ktAll")
+    a = a if isinstance(a, dict) else {}
+    try:
+        lo, hi = float(a.get("min", 16)), float(a.get("max", 28))
+    except (TypeError, ValueError):
+        lo, hi = 16.0, 28.0
+    if not hi > lo:
+        lo, hi = 16.0, 28.0
+    return {"lim": a.get("lim") is True, "link": a.get("link") is True, "min": lo, "max": hi}
+
+
+def kt_targets(cfg, t: dict) -> list:
+    """The thermostats that get a setpoint written to `t`: only `t`, or all of them when one setpoint for all is on."""
+    if not kt_all(cfg)["link"]:
+        return [t]
+    ok = [x for x in (cfg or {}).get("kt") or [] if isinstance(x, dict) and x.get("id") != t.get("id") and (x.get("spOwn") or ((x.get("s") or {}).get("target") or {}).get("w"))]
+    return [t, *ok]
+
+
+def kt_value(cfg, v):
+    """A scheduled setpoint, kept inside the shared range when there is one."""
+    a = kt_all(cfg)
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return v
+    return round(max(a["min"], min(a["max"], f)), 2) if a["lim"] else v

@@ -52,3 +52,12 @@ When a text field is being edited and the on-screen keypad is up, the back key c
 
 - A light entity that you gave another type (for example Irrigation) now shows that type on its card, has a plain on/off switch that works, and is listed in the schedule picker and the scene list.
 - Back with the keypad up: the back key now closes the keypad first, also in apps whose window does not shrink when the keypad opens (a focused text field counts as keypad up), and also when your own app calls `window.quintBack()`. If the keypad was already closed by the system while the field kept focus, one extra back press may be needed.
+
+## All KNX thermostats together
+
+Settings, KNX thermostat, "All thermostats together":
+
+- **Same limits for all**: one lowest and highest setpoint for every KNX thermostat. It is written into each thermostat, so the + and − buttons, voice commands and schedules all stay inside it. The range fields in a thermostat's own window are locked while it is on.
+- **One setpoint for all**: when you set the setpoint of one KNX thermostat (also the comfort, standby, economy and frost setpoints), every other KNX thermostat that has that setpoint gets the same value. Schedules that set a temperature do the same.
+
+This works for thermostats written through KNX group addresses and for Quint's built-in setpoint. A thermostat whose setpoint is a Home Assistant entity is not linked.

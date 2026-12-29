@@ -10,6 +10,7 @@ from homeassistant.helpers.storage import Store
 
 from .autos import blocked, clean_autos, ha_call, is_due, kd_op
 from .knx import KD_KINDS, is_ga
+from .util import kt_targets, kt_value
 
 _LOG = logging.getLogger(__name__)
 TICK = timedelta(seconds=20)
@@ -125,7 +126,11 @@ class QuintAutos:
                     t = kt.get(it["id"])
                     if t is None:
                         raise ValueError(f"KNX thermostat {it['id']} was not found")
-                    await self._knx.async_thermo_write(t, "onoff" if it["a"] in ("on", "off") else "target", 1 if it["a"] == "on" else 0 if it["a"] == "off" else it.get("v"))
+                    if it["a"] in ("on", "off"):
+                        await self._knx.async_thermo_write(t, "onoff", 1 if it["a"] == "on" else 0)
+                    else:
+                        for x in kt_targets(cfg, t):   # one setpoint for all: every thermostat gets it, inside the shared range
+                            await self._knx.async_thermo_write(x, "target", kt_value(cfg, it.get("v")))
                 ok += 1
             except Exception as err:  # one device must not stop the rest
                 fail += 1
