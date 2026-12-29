@@ -258,10 +258,10 @@ def watch_map(kt, kd=None) -> dict:
     """Group addresses to follow: {address: type}. A function without a status address follows its write address."""
     out: dict = {}
     for t in kt or []:
-        for sl in (t.get("s") or {}).values():
-            src = sl.get("r") or sl.get("w")
-            if is_ga(src):
-                out.setdefault(src, sl.get("t", "bool"))
+        for fn, sl in (t.get("s") or {}).items():
+            for src in ((sl.get("r"), sl.get("w")) if fn == "target" else (sl.get("r") or sl.get("w"),)):   # the setpoint follows both: somebody may write it on the bus (ETS, a wall unit)
+                if is_ga(src):
+                    out.setdefault(src, sl.get("t", "bool"))
     for d in kd or []:
         for fn, sl in (d.get("s") or {}).items():
             spec = KD_KINDS.get(d.get("kind"), {}).get(fn)
@@ -351,6 +351,8 @@ class QuintKnx:
         self._fan: dict = {}        # address of a fan speed -> (thermostat, function), for thermostats with two or more speeds
         self._fa_t: dict = {}       # thermostat id -> thermostat with the built-in auto fan
         self._fa: dict = {}         # thermostat id -> the auto fan is on
+        self._spw: dict = {}        # group address -> thermostat id: a value written there is the built-in setpoint
+        self._mir: dict = {}        # write address of a setpoint -> its status address
         self._falvl: dict = {}      # thermostat id -> the fan level the auto fan set last (0 = off)
         self._unsub_state = None
 
@@ -391,6 +393,15 @@ class QuintKnx:
         self._fa = {k: t.get("fa") is True for k, t in self._fa_t.items()}
         self._falvl = {k: v for k, v in self._falvl.items() if k in self._fa_t}
         self._ctl_ents |= {src for t in self._fa_t.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
+        self._spw = {}      # address -> thermostat id, for the built-in setpoint: a value written on the bus becomes the setpoint
+        self._mir = {}      # write address of a setpoint -> its status address: a value written there is shown at once
+        for t in cfg.get("kt") or []:
+            tg = ((t or {}).get("s") or {}).get("target") or {}
+            for a in (tg.get("w"), tg.get("r")):
+                if t.get("spOwn") and is_ga(a):
+                    self._spw[a] = t["id"]
+            if not t.get("spOwn") and is_ga(tg.get("w")) and is_ga(tg.get("r")) and tg["w"] != tg["r"]:
+                self._mir[tg["w"]] = tg["r"]
         self._pwr = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -459,6 +470,11 @@ class QuintKnx:
             before = self.cache.get(ga)
             self.cache[ga] = v
             self._ctl_changed(ga)
+            if ga in self._mir:
+                self.cache[self._mir[ga]] = v
+                self._ctl_changed(self._mir[ga])
+            if ga in self._spw:
+                self._hass.async_create_task(self.async_sp_from_bus(self._spw[ga], v))
             if v == 0 and ga in self._pwr:
                 self._hass.async_create_task(self.async_fan_off(self._pwr[ga]))
             if v == 1 and before == 0 and ga in self._pwr:   # switched on (a status that only repeats "on" starts nothing)
@@ -651,6 +667,24 @@ class QuintKnx:
         elif tid in self._fa_t:
             self._hass.async_create_task(self.async_fauto(self._fa_t[tid]))
         return v
+
+    async def async_sp_from_bus(self, tid: str, value) -> None:
+        """A setpoint was written on the KNX bus (ETS, a wall unit, another controller): it becomes the built-in setpoint."""
+        cfg = await self._store.async_load() or {}
+        t = next((x for x in cfg.get("kt") or [] if isinstance(x, dict) and x.get("id") == tid and x.get("spOwn")), None)
+        if t is None:
+            return
+        lo, hi = sp_limits(t)
+        v = round(max(lo, min(hi, float(value))), 2)
+        if abs(v - self._sp.get(tid, sp_of(t))) < 0.01:
+            return    # the same value (also what Quint itself just sent)
+        t["sp"] = v
+        await self._store.async_save(cfg)
+        self._sp[tid] = v
+        if tid in self._ctl:
+            await self._valve_fan(self._ctl[tid])
+        elif tid in self._fa_t:
+            await self.async_fauto(self._fa_t[tid])
 
     async def async_set_on(self, tid: str, value) -> bool:
         """Switch a thermostat with the built-in on / off. Off also switches the fan speeds off and closes the valves."""

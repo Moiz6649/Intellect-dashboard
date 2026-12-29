@@ -73,3 +73,12 @@ The "Setpoint shift" address and the Shift buttons are gone. A thermostat that o
 With "Control the valves by itself", the valve (and the fan, which follows the valve) now switch off as soon as the room reaches the setpoint, and start again when the room is 2° away (the "switching distance" you can change). Heating: starts at 2° below the setpoint, stops at the setpoint. Cooling: starts at 2° above it, stops at the setpoint. The heating / cooling address (or the two valves) decides which one is active. The new switch "Stop at the setpoint" can be turned off to get the old behaviour (stop only when the room is the switching distance past the setpoint). The power state of the thermostat itself is not changed.
 
 With the built-in setpoint on, a new row "Send the setpoint to KNX" takes a group address that gets the setpoint every time it changes.
+
+## Setpoint written on the KNX bus
+
+A setpoint written on the bus (from ETS, a wall unit or another controller) now shows up in Quint:
+
+- **Built-in setpoint:** Quint follows the write and the status address you enter in "Setpoint on KNX". A value written to either becomes the setpoint (inside the limits), the valves and the auto fan use it at once, and it is kept after a restart.
+- **Setpoint with its own addresses:** when it has a write and a status address, a value written to the write address is shown at once, without waiting for the device to answer on the status address.
+
+It works only for group telegrams that reach Home Assistant's KNX integration. A setting changed inside a device's application parameters in ETS (a download) is not visible on the bus.
