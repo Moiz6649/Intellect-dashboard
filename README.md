@@ -67,3 +67,9 @@ This works for thermostats written through KNX group addresses and for Quint's b
 The KNX thermostat window no longer has "Setpoints of the modes" and "Information and switches" (comfort, standby, economy and frost setpoints, humidity, valve output, window contact, presence, heating and cooling active, outdoor and floor temperature, child lock, boost). Addresses already saved for them are removed when you open Quint as admin or save a thermostat. The valves still follow the setpoint and room temperature, but no longer close for a window contact.
 
 The "Setpoint shift" address and the Shift buttons are gone. A thermostat that only had a shift address now uses the built-in setpoint: the card shows a Target with + and −, Quint keeps the value, and valve control compares it with the room temperature. A thermostat that has its own setpoint address keeps it.
+
+## Valve control: stop at the setpoint
+
+With "Control the valves by itself", the valve (and the fan, which follows the valve) now switch off as soon as the room reaches the setpoint, and start again when the room is 2° away (the "switching distance" you can change). Heating: starts at 2° below the setpoint, stops at the setpoint. Cooling: starts at 2° above it, stops at the setpoint. The heating / cooling address (or the two valves) decides which one is active. The new switch "Stop at the setpoint" can be turned off to get the old behaviour (stop only when the room is the switching distance past the setpoint). The power state of the thermostat itself is not changed.
+
+With the built-in setpoint on, a new row "Send the setpoint to KNX" takes a group address that gets the setpoint every time it changes.

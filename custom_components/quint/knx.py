@@ -54,25 +54,28 @@ FUNCS = {
 VBAND_DEFAULT = 2.0   # degrees below / above the setpoint where the valve opens and closes
 
 
-def valve_decision(temp, target, band, heating=True, on=True, window_open=False):
+def valve_decision(temp, target, band, heating=True, on=True, window_open=False, stop=False):
     """True = open the valve, False = close it, None = keep it as it is.
 
     Heating: the valve opens when the room is `band` degrees below the setpoint and closes when it is `band`
     above it (in between nothing changes, so the valve does not chatter). Cooling is the other way round.
+    With `stop` the valve closes as soon as the room reaches the setpoint (heating: room >= setpoint) and opens again
+    when it is `band` degrees away (heating: `band` below the setpoint); cooling is the other way round.
     A thermostat that is off, or a window that is open, closes the valve."""
     if not on or window_open:
         return False
     if temp is None or target is None:
         return None
+    up = 0.0 if stop else band
     if heating:
         if temp <= target - band:
             return True
-        if temp >= target + band:
+        if temp >= target + up:
             return False
     else:
         if temp >= target + band:
             return True
-        if temp <= target - band:
+        if temp <= target - up:
             return False
     return None
 
@@ -192,6 +195,8 @@ def clean_kt(raw) -> list:
             item["fanOn"] = t["fanOn"]   # the fan speed that starts when the thermostat is switched on (default: speed 1)
         if t.get("vctl") is True:
             item["vctl"] = True
+        if t.get("vstop") is False:
+            item["vstop"] = False    # the valve keeps open until the room is `vband` above the setpoint (instead of closing at the setpoint)
         if t.get("vmode") in ("hc", "both"):
             item["vmode"] = t["vmode"]
         try:
@@ -605,7 +610,7 @@ class QuintKnx:
             band = VBAND_DEFAULT
         on, hc, win = self._val(t, "onoff"), self._val(t, "hc"), self._val(t, "window")
         heating = hc is None or hc != 0
-        dec = valve_decision(self._val(t, "temp"), self._val(t, "target"), band, heating=heating, on=(on is None or on != 0), window_open=(win == 1))
+        dec = valve_decision(self._val(t, "temp"), self._val(t, "target"), band, heating=heating, on=(on is None or on != 0), window_open=(win == 1), stop=t.get("vstop") is not False)
         if len(valves) == 2 and t.get("vmode", "hc") == "hc":
             # valve 1 is the heating valve and valve 2 the cooling valve: the one that is not needed stays closed
             want = {"vcmd": dec if heating else False, "vcmd2": False if heating else dec}
@@ -635,6 +640,12 @@ class QuintKnx:
         t["sp"] = v
         await self._store.async_save(cfg)
         self._sp[tid] = v
+        ga = ((t.get("s") or {}).get("target") or {}).get("w")
+        if is_ga(ga):   # the setpoint is also sent to the KNX address chosen for it
+            try:
+                await self.async_send(ga, ((t.get("s") or {}).get("target") or {}).get("t", "temp"), v)
+            except Exception as err:  # noqa: BLE001
+                _LOG.warning("Quint: the setpoint of %s could not be sent to KNX: %s", t.get("name") or tid, err)
         if tid in self._ctl:
             self._hass.async_create_task(self._valve_fan(self._ctl[tid]))
         elif tid in self._fa_t:
