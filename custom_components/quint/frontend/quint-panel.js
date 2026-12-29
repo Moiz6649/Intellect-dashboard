@@ -107,7 +107,7 @@ const KINDS = {
   charger: ["EV charger", "other", "Appliances"], tvplug: ["TV or audio power", "other", "Appliances"], computer: ["Computer or server", "other", "Appliances"], appliance: ["Other appliance", "other", "Appliances"], misc: ["Other device", "other", "Other"],
 };
 /* the icon of the tab that an appliance type gets */
-const KT_GONE = ["sp_comfort", "sp_standby", "sp_eco", "sp_frost", "hum", "valve", "window", "presence", "heat_st", "cool_st", "outdoor", "floor", "lock", "boost"];
+const KT_GONE = ["shift", "sp_comfort", "sp_standby", "sp_eco", "sp_frost", "hum", "valve", "window", "presence", "heat_st", "cool_st", "outdoor", "floor", "lock", "boost"];
 const KIND_IC = { plug: "power-socket-eu", fan: "fan", vent: "hvac", extractor: "range-hood", heater: "radiator", towel: "radiator", boiler: "water-boiler", pump: "pump", pool: "pool", irrig: "sprinkler", washer: "washing-machine", dryer: "tumble-dryer", dishwasher: "dishwasher", oven: "stove", coffee: "coffee-maker", kettle: "kettle", fridge: "fridge", dehumid: "air-humidifier-off", humid: "air-humidifier", purifier: "air-purifier", charger: "ev-station", tvplug: "television", computer: "server", appliance: "toy-brick-outline" };
 const SET_I = {
   sched: ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
@@ -127,7 +127,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.131.0";
+const VER = "1.132.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -2655,7 +2655,7 @@ class QuintDashboard extends HTMLElement {
   /* ---------- own thermostats from KNX group addresses (like an ABB EAE room temperature controller) ---------- */
   /* c.kt = [{id, name, room, min, max, step, s: {function: {w: write address or entity, r: status address or entity, t: type}}}] */
   _KF() { return [
-    ["temp", "Room temperature", 0, 0, "the measured temperature (actual value)", "temp"], ["target", "Setpoint", 1, 0, "the wanted temperature", "temp"], ["shift", "Setpoint shift", 1, 0, "Verschiebung: moves the setpoint up or down, in steps", "s8"], ["onoff", "On / off", 1, 0, "1 bit: switches the thermostat on and off", "bool"], ["hc", "Heating / cooling", 1, 0, "1 bit: 1 = heating, 0 = cooling", "bool"], ["fan", "Fan speed", 1, 0, "1 byte: 0 = auto, then 1, 2, 3", "u8"],
+    ["temp", "Room temperature", 0, 0, "the measured temperature (actual value)", "temp"], ["target", "Setpoint", 1, 0, "the wanted temperature", "temp"], ["onoff", "On / off", 1, 0, "1 bit: switches the thermostat on and off", "bool"], ["hc", "Heating / cooling", 1, 0, "1 bit: 1 = heating, 0 = cooling", "bool"], ["fan", "Fan speed", 1, 0, "1 byte: 0 = auto, then 1, 2, 3", "u8"],
     ["opmode", "Operation mode", 1, 1, "one address for all modes (DPT 20.102): 1 comfort, 2 standby, 3 economy, 4 frost protection", "mode"], ["m_comfort", "Comfort", 1, 1, "1 bit: 1 switches Comfort on", "bool"], ["m_standby", "Standby", 1, 1, "1 bit: 1 switches Standby on", "bool"], ["m_eco", "Economy / night", 1, 1, "1 bit: 1 switches Economy on", "bool"], ["m_frost", "Frost protection", 1, 1, "1 bit: 1 switches Frost protection on", "bool"],
     ["sp_comfort", "Comfort setpoint", 1, 2, "the temperature of the Comfort mode", "temp"], ["sp_standby", "Standby setpoint", 1, 2, "the temperature of the Standby mode", "temp"], ["sp_eco", "Economy setpoint", 1, 2, "the temperature of the Economy mode", "temp"], ["sp_frost", "Frost protection setpoint", 1, 2, "the temperature of the Frost protection", "temp"],
     ["hum", "Humidity", 0, 3, "the room humidity", "humidity"], ["valve", "Valve / heating output", 0, 3, "percent", "percent"], ["window", "Window contact", 0, 3, "1 bit: 1 = window open", "bool"], ["presence", "Presence", 0, 3, "1 bit: 1 = somebody is in the room", "bool"], ["heat_st", "Heating active", 0, 3, "1 bit status", "bool"], ["cool_st", "Cooling active", 0, 3, "1 bit status", "bool"], ["outdoor", "Outdoor temperature", 0, 3, "", "temp"], ["floor", "Floor temperature", 0, 3, "", "temp"], ["lock", "Child lock", 1, 3, "1 bit: 1 locks the thermostat", "bool"], ["boost", "Boost", 1, 3, "1 bit: 1 starts boost", "bool"],
@@ -2664,7 +2664,7 @@ class QuintDashboard extends HTMLElement {
   _ktTypes() { return [["bool", "1 bit · DPT 1"], ["temp", "Temp · 9.001"], ["percent", "Percent · 5.001"], ["humidity", "Humidity · 9.007"], ["mode", "Mode · 20.102"], ["u8", "1 byte · 5.010"], ["s8", "Signed · 6.010"]]; }
   _ktGA(x) { return /^(\d{1,2}\/\d{1,2}\/\d{1,3}|\d{1,2}\/\d{1,4})$/.test(String(x || "")); }
   /* the setpoints of the modes and the information / switch addresses are gone from the thermostat window: stored ones are removed */
-  _ktStrip() { let ch = false; (Array.isArray(this._c.kt) ? this._c.kt : []).forEach((t) => { if (t && t.s) KT_GONE.forEach((f) => { if (t.s[f]) { delete t.s[f]; ch = true; } }); }); return ch; }
+  _ktStrip() { let ch = false; (Array.isArray(this._c.kt) ? this._c.kt : []).forEach((t) => { if (t && t.s && t.s.shift && !t.spOwn && !(t.s.target && (t.s.target.w || t.s.target.r))) { t.spOwn = true; ch = true; } if (t && t.s) KT_GONE.forEach((f) => { if (t.s[f]) { delete t.s[f]; ch = true; } }); }); return ch; }
   _ktList() { return Array.isArray(this._c.kt) ? this._c.kt.filter((t) => t && t.id) : []; }
   _ktSel() { const L = this._ktList(), k = (this._pick || {}).ktsel; return L.find((t) => t.id === k) || L[0] || null; }
   /* c.ktAll = {lim: one setpoint range for every KNX thermostat, min, max, link: a setpoint set on one thermostat is set on all} */
@@ -2791,7 +2791,6 @@ class QuintDashboard extends HTMLElement {
     let ctl = "";
     if (!off) {
       if (tg != null) ctl += stp("Target", "target", tg, lim.mn, lim.mx, lim.st, "°");
-      const sh = g("shift"); if (sh != null && has("shift")) ctl += stp("Shift", "shift", sh, -128, 127, 1, ((t.s.shift || {}).t === "temp" ? "°" : ""));
     }
     const pw = has("onoff") && can("onoff") ? `<button class="thp ${offRaw ? "" : "on"}" ${this._ktAct(t, "onoff", offRaw ? 1 : 0)} title="${offRaw ? "Turn on" : "Turn off"}">${PWR_I}</button>` : "";
     const edit = this._admin() ? `<button class="thp the2" data-s="ktedit|${E(t.id)}" title="Edit the thermostat">${GEAR_I}</button>` : "";

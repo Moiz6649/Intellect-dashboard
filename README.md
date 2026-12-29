@@ -65,3 +65,5 @@ This works for thermostats written through KNX group addresses and for Quint's b
 ## Simpler thermostat window
 
 The KNX thermostat window no longer has "Setpoints of the modes" and "Information and switches" (comfort, standby, economy and frost setpoints, humidity, valve output, window contact, presence, heating and cooling active, outdoor and floor temperature, child lock, boost). Addresses already saved for them are removed when you open Quint as admin or save a thermostat. The valves still follow the setpoint and room temperature, but no longer close for a window contact.
+
+The "Setpoint shift" address and the Shift buttons are gone. A thermostat that only had a shift address now uses the built-in setpoint: the card shows a Target with + and −, Quint keeps the value, and valve control compares it with the room temperature. A thermostat that has its own setpoint address keeps it.
