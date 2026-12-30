@@ -82,3 +82,13 @@ A setpoint written on the bus (from ETS, a wall unit or another controller) now 
 - **Setpoint with its own addresses:** when it has a write and a status address, a value written to the write address is shown at once, without waiting for the device to answer on the status address.
 
 It works only for group telegrams that reach Home Assistant's KNX integration. A setting changed inside a device's application parameters in ETS (a download) is not visible on the bus.
+
+## AI apps control the panel (Muse, Claude, ChatGPT)
+
+Intellect adds its own tool set to Home Assistant's Model Context Protocol Server. An AI app such as Meta's Muse that connects to `https://<your Home Assistant address>/api/mcp/intellect` sees only the Intellect panel and controls only that:
+
+- **What it reaches:** the Home Assistant devices added to the panel (without the hidden ones), the KNX thermostats and KNX devices of Quint, and the shared scenes plus the own scenes of the user who signs in.
+- **Two tools:** IntellectDevices lists every device with its room, state and actions. IntellectControl does one action: on, off, brightness, open, close, stop, position, temperature, heat, cool, auto, run or press.
+- **Limits:** a user with limits in Settings, Users keeps them in the AI app. Locks, alarm panels, doors, gates, garages and windows are only read, never changed.
+
+Set-up: add the Model Context Protocol Server integration once (Settings, Devices and services). In the AI app, add a custom connector with the address above and sign in with a Home Assistant user. Settings, AI assistant shows the address to copy. Assist's own address (`/api/mcp/assist`) still reaches every device exposed to Assist.

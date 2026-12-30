@@ -127,7 +127,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.134.0";
+const VER = "1.135.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -7338,6 +7338,10 @@ class QuintDashboard extends HTMLElement {
           (vo.ha !== false ? row("Assistant", AG ? (AG.length ? AG.length + " found in Home Assistant" : "none found: add a conversation integration in Home Assistant") : "press Load to see the assistants of Home Assistant; empty uses the default one",
               (AG && AG.length ? `<select data-vocfg="agent" style="width:220px"><option value="">Default assistant</option>${AG.map((a) => `<option value="${E(a.id)}" ${vo.agent === a.id ? "selected" : ""}>${E(a.name || a.id)}</option>`).join("")}</select>` : `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) + `<button class="sbtn" data-s="aiagents|1">Load</button>`) +
             row("Try it", "sends this sentence to the assistant and shows its answer", `<input type="text" data-aitest="1" value="${E(this._aiTestQ || "What can you do?")}" style="width:200px"><button class="sbtn" data-s="aitest|1">Ask</button>`) + (this._aiTestA ? `<div class="lbl" style="padding:2px 4px 10px">${E(this._aiTestA)}</div>` : "") : "")) : "");
+      const mcpUrl = (this._h && this._h.hassUrl ? this._h.hassUrl("/api/mcp/intellect") : location.origin + "/api/mcp/intellect");
+      body += sec("AI apps (Muse, Claude, ChatGPT)", "an AI app can control the devices of this panel, and nothing else",
+        row("Address for the AI app", "add the Model Context Protocol Server integration in Home Assistant once (Settings, Devices and services). Then paste this address as a custom connector in the AI app and sign in with a Home Assistant user", `<input type="text" readonly value="${E(mcpUrl)}" style="width:320px" onclick="this.select()">`)) +
+        `<div class="lbl" style="padding:2px 4px 10px">The AI app sees the devices you added to the panel, the KNX thermostats and KNX devices of Quint and the scenes. A user with limits in Settings, Users keeps the same limits in the AI app. Locks, alarms, doors, gates, garages and windows are only read, never changed. The address of Home Assistant's own Assist (/api/mcp/assist) still reaches every device exposed to Assist.</div>`;
     } else if (tab === "health") {
       const h = this._health();
       body = sec("Offline devices", h.off.length ? h.off.length + " not answering" : "all answering", (h.off.map((x) => row(E(x.name), `${x.room ? E(x.room) + " · " : ""}${x.since ? "offline for " + x.since + " · " : ""}${E(x.id)}`, `<button class="sbtn" data-s="hhide|${E(x.id)}">Hide</button>`)).join("") || '<div class="lbl" style="padding:6px 4px 12px">Everything is answering.</div>') + '<div class="lbl" style="padding:8px 4px 4px">Hide removes a device from every page. Save to keep it.</div>') +
