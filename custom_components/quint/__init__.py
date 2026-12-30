@@ -15,6 +15,7 @@ from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
 from .knx import FUNCS as KNX_FUNCS, KD_KINDS, QuintKnx, clean_kd, clean_kt, is_ga
 from .automations import QuintAutos
+from .muse import MuseError, QuintMuse
 from .util import clean_perms, kt_all, clean_scenes, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
 
 
@@ -638,6 +639,42 @@ class QuintPrefsView(HomeAssistantView):
         return self.json({"ok": True})
 
 
+class QuintMuseView(HomeAssistantView):
+    """muse.ai (Skiv) videos: every user gets the list, only an admin sets or removes the key (it is never sent back)."""
+
+    url = "/api/quint/muse"
+    name = "api:quint:muse"
+    requires_auth = True
+
+    def __init__(self, muse: QuintMuse) -> None:
+        self._muse = muse
+
+    async def get(self, request):
+        if request.get("hass_user") is None:
+            return self.json_message("Login required", 401)
+        return self.json(await self._muse.status())
+
+    async def post(self, request):
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return self.json_message("Admin required", 403)
+        try:
+            body = await request.json()
+        except Exception:
+            return self.json_message("Bad request", 400)
+        action = body.get("action") if isinstance(body, dict) else ""
+        try:
+            if action == "key":
+                return self.json(await self._muse.set_key(body.get("key")))
+            if action == "clear":
+                return self.json(await self._muse.clear())
+            if action == "refresh":
+                return self.json(await self._muse.status(True))
+        except MuseError as err:
+            return self.json_message(str(err), 400)
+        return self.json_message("Unknown action", 400)
+
+
 def _register_services(hass: HomeAssistant, store: Store) -> None:
     """quint.thermostat_set: set a thermostat function (also from automations and scripts)."""
     import voluptuous as vol
@@ -682,6 +719,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(QuintUpdateView(updater))
         hass.http.register_view(QuintBackgroundView(Store(hass, 1, f"{DOMAIN}.background")))
         hass.http.register_view(QuintRoomImageView(Store(hass, 1, f"{DOMAIN}.roomimg")))
+        hass.http.register_view(QuintMuseView(QuintMuse(hass)))
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )

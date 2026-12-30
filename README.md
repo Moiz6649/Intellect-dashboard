@@ -82,3 +82,7 @@ A setpoint written on the bus (from ETS, a wall unit or another controller) now 
 - **Setpoint with its own addresses:** when it has a write and a status address, a value written to the write address is shown at once, without waiting for the device to answer on the status address.
 
 It works only for group telegrams that reach Home Assistant's KNX integration. A setting changed inside a device's application parameters in ETS (a download) is not visible on the bus.
+
+## muse.ai videos
+
+muse.ai is now called Skiv. In Settings → muse.ai videos an admin pastes the API key from the Skiv (muse.ai) app (Settings → API key). The key is checked, kept on the Home Assistant server and never sent back to a browser. A new Videos page then shows every public, unlisted and hidden video as a tile with its picture and length, with the collections as filters at the top. Tap a video to play it in the Skiv player. Private and password videos are left out, because they cannot be played outside the Skiv account. The list refreshes every 5 minutes, or with Refresh in Settings. The page can be hidden from the bottom bar and limited per user like the other pages.

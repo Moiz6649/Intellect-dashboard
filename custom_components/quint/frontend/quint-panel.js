@@ -14,6 +14,7 @@ const SV = {
   automations: { n: "Automations", c: "#fbbf24", i: ic('<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>') },
   more:    { n: "More",     c: "#ff6fae", i: ic('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>') },
 };
+SV.videos = { n: "Videos", c: "#f472b6", i: ic('<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/>') };
 SV.house = { n: "3D house", c: "#22d3ee", i: ic('<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 12l9-5M12 12v10M12 12L3 7"/>') };
 
 const H3D_DEF = {
@@ -121,13 +122,14 @@ const SET_I = {
   cards: ic('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>'),
 };
 SET_I.security = SV.security.i;
+SET_I.muse = SV.videos.i;
 SET_I.thermo = ic('<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>'); SET_I.knxt = SET_I.thermo; SET_I.knxd = SET_I.thermo; SET_I.wall = ICONS.camera; SET_I.updates = ic('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/>'); SET_I.access = ICONS.door; SET_I.rdev = ICONS.plug; SET_I.srooms = ICONS.door; SET_I.users = ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M17 5.5a3.2 3.2 0 0 1 0 6M18.5 14.8c1.9.7 3.1 2.4 3.5 5.2"/>');  SET_I.autos = SV.automations.i; SET_I.bg = PALETTE_I; SET_I.rphoto = ICONS.camera; SET_I.tiles = TILES_I; SET_I.intercom = SV.intercom.i; SET_I.scenes = SCENE_I;
 const SHADE_DC = ["shutter", "blind", "curtain", "shade", "awning", "window"];
 const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy", "motion", "tamper"];
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.134.0";
+const VER = "1.135.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -704,6 +706,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 6px;bord
 .cw{position:relative}.cwoff>.card,.cwoff>.cw{opacity:.4}.hdn{position:absolute;left:12px;bottom:8px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);pointer-events:none}.rm.eye{right:40px}.rm.pin{right:72px}.rm.pin.on{background:var(--ac);color:#1a1408;opacity:1}.ctile{padding:10px!important}.rm{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:12px;opacity:.55;z-index:2}.rm:hover{opacity:1;background:var(--bad)}
 .tile.add{min-height:96px;border-style:dashed;background:transparent;opacity:.85;align-items:flex-start}.lvw{grid-column:span 2}
 .ov{position:fixed;inset:0;background:rgba(5,8,16,.7);display:grid;place-items:center;z-index:99;padding:16px}
+.mu-ch{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 16px}.mu-ch button{background:rgba(255,255,255,.07);border:1px solid var(--bd);border-radius:999px;padding:7px 14px}.mu-ch button.on{background:#f1efec;color:#12151c;border-color:#f1efec}.mu-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}.mu-v{display:flex;flex-direction:column;gap:8px;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer}.mu-v b{font-weight:600;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.mu-th{position:relative;display:block;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid var(--bd)}.mu-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.mu-th i{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.mu-th i .si{width:34px;height:34px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.6))}.mu-th em{position:absolute;right:8px;bottom:8px;font-style:normal;font-size:12px;background:rgba(0,0,0,.65);border-radius:6px;padding:2px 6px}.mu-pl{width:min(1100px,100%);display:flex;flex-direction:column;gap:12px}.mu-pf{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}.mu-pf iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.mu-pt{display:flex;gap:12px;align-items:center;justify-content:space-between}.mu-pt b{white-space:normal;overflow-wrap:anywhere}
 .kdlg{width:min(680px,100%)!important}.kdlg .srow{margin-bottom:8px}.kdlg .shd{margin-bottom:10px}.kdim{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}.kdim input[type=text]{width:100%}.dlg{width:min(520px,100%);background:#141c2e;border:1px solid var(--bd);border-radius:24px;padding:24px;max-height:90vh;overflow:auto}.dlg input{margin-top:4px}
 textarea{width:100%;min-height:96px;background:rgba(0,0,0,.3);border:1px solid var(--bd);color:#eef2fa;border-radius:10px;padding:11px;font:13px monospace;margin-top:4px}
 .err{color:var(--bad);font-size:13px;min-height:18px;margin-top:6px}.pri{background:var(--ac)!important;color:#000!important;font-weight:600}
@@ -1921,6 +1924,7 @@ class QuintDashboard extends HTMLElement {
     this._applySv();
   }
   _loadBg() {
+    this._muLoad();
     this._h.callApi("GET", "quint/roomimg").then((d) => { this._rsrv = d && typeof d === "object" ? d : {}; this._applySv(); this._draw(); }).catch(() => {});
     this._h.callApi("GET", "quint/background").then((d) => { this._bgData = (d && d.data) || ""; this._applyBg(); this._draw(); }).catch(() => {});
   }
@@ -1996,6 +2000,7 @@ class QuintDashboard extends HTMLElement {
   _swap(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; }
   _sact(a, v) {
     const c = this._c;
+    if (a === "muse") { this._muAct(v); return; }
     if (a === "icsel") { this._icSel = +v; return this._draw(true); }
     if (a === "rdsel") { this._rd = v; return this._draw(true); }
     if (a === "pushtest") {
@@ -2231,7 +2236,7 @@ class QuintDashboard extends HTMLElement {
     else if (a === "hhide") { if (!c.hide.includes(v)) c.hide.push(v); }
     else if (a === "srsel") { this._sr = v; return this._draw(true); }
     else if (a === "srt" || a === "srempty" || a === "srall") {
-      const sv = this._svcsAll().filter((k) => k !== "intercom" && k !== "automations" && k !== "camwall" && k !== "clock"), cur = sv.includes(this._sr) ? this._sr : sv[0]; if (!cur) return;
+      const sv = this._svcsAll().filter((k) => k !== "intercom" && k !== "automations" && k !== "camwall" && k !== "videos" && k !== "clock"), cur = sv.includes(this._sr) ? this._sr : sv[0]; if (!cur) return;
       const rh = (c.roomHide = c.roomHide || {}), l = new Set(rh[cur] || []), rs = (c.rooms || []).filter((r) => r.on !== false);
       if (a === "srt") l.has(v) ? l.delete(v) : l.add(v);
       else if (a === "srall") l.clear();
@@ -3504,7 +3509,7 @@ class QuintDashboard extends HTMLElement {
     return `<div class="ov" data-dsh="bg"><div class="dlg"><div class="shd"><span>${E(this._devName(d))}</span><small>${E([dv && dv.manufacturer, dv && dv.model].filter(Boolean).join(" ") || d.ids.length + " entit" + (d.ids.length === 1 ? "y" : "ies"))}</small></div><div class="dsl ${dash ? "dbsh" : ""}">${cards}</div><div class="btns" style="margin-top:16px"><button class="pri" data-dsh="close">Done</button></div></div></div>`;
   }
   _svcsAll() {
-    const o = this._svcOrder(), keys = Object.keys(SV).filter((x) => (x === "intercom" ? this._icOn() : x === "clock" ? this._clockTile() : x === "camwall" ? this._wallCams().length > 0 : x === "house" ? this._h3dPage() : x === "automations" ? this._autoIds().length > 0 : isCs(x) ? this._csHas(x) || (x === "more" && this._admin()) : this._ents(x).length || (x === "climate" && this._ktList().length > 0)));
+    const o = this._svcOrder(), keys = Object.keys(SV).filter((x) => (x === "intercom" ? this._icOn() : x === "clock" ? this._clockTile() : x === "camwall" ? this._wallCams().length > 0 : x === "videos" ? this._muOn() : x === "house" ? this._h3dPage() : x === "automations" ? this._autoIds().length > 0 : isCs(x) ? this._csHas(x) || (x === "more" && this._admin()) : this._ents(x).length || (x === "climate" && this._ktList().length > 0)));
     const r = (k) => { const i = o.indexOf(k); return i < 0 ? (k === "house" ? -1 : 1000 + keys.indexOf(k)) : i; };
     return keys.filter((k) => this._svOk(k)).sort((p, q) => r(p) - r(q));
   }
@@ -3554,6 +3559,7 @@ class QuintDashboard extends HTMLElement {
     if (this._v.p === "settings" && p !== "settings" && this._dirty) { if (!confirm("Discard unsaved settings changes?")) return false; this._revert(); }
     if (p === "settings" && this._v.p !== "settings") { this._snap = JSON.stringify(this._c); this._dirty = false; }
     const nv = { p, ...x };
+    this._muPlay = null; if (p === "videos") this._muLoad();
     this._more = false; this._v = nv; this._draw(true);
     return true;
   }
@@ -3622,13 +3628,13 @@ class QuintDashboard extends HTMLElement {
     }
     /* a step we made ourselves (the window step, or a forward press): nothing to show */
   }
-  _tileGo(s) { return s === "house" ? `data-go='{"p":"house"}'` : s === "cameras" || s === "security" || s === "intercom" || s === "automations" || s === "camwall" ? `data-go='${JSON.stringify({ p: s })}'` : `data-go='${JSON.stringify({ p: "rooms", svc: s })}'`; }
+  _tileGo(s) { return s === "house" ? `data-go='{"p":"house"}'` : s === "cameras" || s === "security" || s === "intercom" || s === "automations" || s === "camwall" || s === "videos" ? `data-go='${JSON.stringify({ p: s })}'` : `data-go='${JSON.stringify({ p: "rooms", svc: s })}'`; }
 
   /* ---------- events ---------- */
   _click(e) {
     if (this._mv && this._mv.carry) return this._carryClick(e);
     if (this._sup && Date.now() < this._sup) return;
-    const t = e.composedPath().find((n) => n.dataset && (n.dataset.go || n.dataset.kx || n.dataset.kd || n.dataset.kdov || n.dataset.ktov || n.dataset.vo || n.dataset.voov || n.dataset.gpov || n.dataset.icsov || n.dataset.icmov || n.dataset.g2ov || n.dataset.spov || n.dataset.icov || n.dataset.grp || n.dataset.sa || n.dataset.sp || n.dataset.sx || n.dataset.ab || n.dataset.more || n.dataset.md || n.dataset.dsh || n.dataset.act || n.dataset.tog || n.dataset.cc || n.dataset.tpl || n.dataset.s || n.dataset.cam || n.dataset.sc !== undefined || n.dataset.au !== undefined || n.dataset.ic || n.dataset.pers || n.dataset.h3d || n.dataset.pic || n.dataset.pin || n.dataset.more || n.dataset.ntf || n.dataset.pb || n.dataset.pick || n.dataset.rimgb || n.dataset.um || n.dataset.out));
+    const t = e.composedPath().find((n) => n.dataset && (n.dataset.go || n.dataset.mu || n.dataset.kx || n.dataset.kd || n.dataset.kdov || n.dataset.ktov || n.dataset.vo || n.dataset.voov || n.dataset.gpov || n.dataset.icsov || n.dataset.icmov || n.dataset.g2ov || n.dataset.spov || n.dataset.icov || n.dataset.grp || n.dataset.sa || n.dataset.sp || n.dataset.sx || n.dataset.ab || n.dataset.more || n.dataset.md || n.dataset.dsh || n.dataset.act || n.dataset.tog || n.dataset.cc || n.dataset.tpl || n.dataset.s || n.dataset.cam || n.dataset.sc !== undefined || n.dataset.au !== undefined || n.dataset.ic || n.dataset.pers || n.dataset.h3d || n.dataset.pic || n.dataset.pin || n.dataset.more || n.dataset.ntf || n.dataset.pb || n.dataset.pick || n.dataset.rimgb || n.dataset.um || n.dataset.out));
     if (!t) return;
     const d = t.dataset;
     if (d.grp) { const i = d.grp.indexOf("|"); return this._grpDo(d.grp.slice(0, i), d.grp.slice(i + 1)); }
@@ -3674,6 +3680,12 @@ class QuintDashboard extends HTMLElement {
       const i = d.pb.indexOf("|"), a = d.pb.slice(0, i), v = d.pb.slice(i + 1);
       if (a === "preset") this._bgLocal({ preset: v, mode: "preset" });
       else if (a === "shared") { try { localStorage.removeItem("quint_bgu"); } catch (er) {} this._applyBg(); }
+      return this._draw(true);
+    }
+    if (d.mu !== undefined) {
+      const i = d.mu.indexOf("|"), a = i < 0 ? d.mu : d.mu.slice(0, i), x = i < 0 ? "" : d.mu.slice(i + 1);
+      if (a === "bg" && e.composedPath()[0] !== t) return;
+      if (a === "play") this._muPlay = x; else if (a === "col") this._muCol = x; else this._muPlay = null;
       return this._draw(true);
     }
     if (d.cam) {
@@ -5910,7 +5922,7 @@ class QuintDashboard extends HTMLElement {
   /* the cells of one home item (a service can be several: one per intercom) */
   _mxCells(key) {
     const k = key.slice(2), E = (t) => this._esc(t);
-    if (k === "camwall" || k === "house") return [];
+    if (k === "camwall" || k === "videos" || k === "house") return [];
     if (k === "intercom") return this._icHome().map((ic) => {
       if (this._icFull(ic)) return this._icCard(ic, false, true);
       const ring = this._ringing(ic), dr = this._icDoor(ic);
@@ -6010,7 +6022,7 @@ class QuintDashboard extends HTMLElement {
   }
   _dbCells(key) {
     const k = key.slice(2), H = this._h.states, E = (t) => this._esc(t);
-    if (k === "camwall" || k === "house") return [];
+    if (k === "camwall" || k === "videos" || k === "house") return [];
     if (k === "intercom") return this._icHome().map((ic) => { if (this._icFull(ic)) return this._icCard(ic, false, true); const ring = this._ringing(ic), dr = this._icDoor(ic); return `<div class="bc dbt d1 ${ring ? "on ringing" : ""}" data-id="db:ic:${E(ic.id)}" ${this._tileGo(k)} style="--c:${SV.intercom.c}"><div class="dbh"><i class="dbi">${SV.intercom.i}</i><span class="dbn"><b>${E(this._icName(ic))}</b><small>${ring ? "Ringing" : dr ? E(dr.word) : "Ready"}</small></span></div></div>`; });
     if (k === "kdev") return this._kdHomeTiles("kdev");
     if (k === "groups") return this._grpTiles(false);
@@ -6072,7 +6084,7 @@ class QuintDashboard extends HTMLElement {
   _bento(k) { const r = this._bentoOne(k); return (Array.isArray(r) ? r : [r]).map((p) => ({ ...p, h: p.h.replace(/^<div /, `<div data-sk="${this._esc(k)}" data-hi="s:${this._esc(k)}" style="--sc:${(SV[k] || {}).c || "#8d9ab8"}" `) })); }
   _bentoOne(k) {
     const c = this._c, H = this._h.states, st = (i) => H[i].state, S = SV[k], go = this._tileGo(k), E = (t) => this._esc(t), tiles = c.tiles || {};
-    if (k === "camwall" || k === "house") return [];
+    if (k === "camwall" || k === "videos" || k === "house") return [];
     if (k === "clock") return { h: `<div class="bc ctk" data-id="b:clock"><div class="bh" style="cursor:default"><span>${S.n}</span></div>${this._clockBlock("tl")}<div class="dt">${E(new Date().toLocaleDateString((this._h.locale && this._h.locale.language) || undefined, { weekday: "long", day: "numeric", month: "long" }))}</div></div>`, w: 3 };
     if (k === "automations") return { h: this._autoCard(false), w: 3.2 };
     if (k === "intercom") return this._icHome().map((ic) => ({ h: this._icCard(ic, false), w: 4.4 }));
@@ -6321,6 +6333,7 @@ class QuintDashboard extends HTMLElement {
       if (!(c.noRooms || !nR)) cells.push(this._mxCell("s:rooms", { id: "rooms", n: "Rooms", v: String(nR), l: "choose a room", go: `data-go='{"p":"room"}'`, i: ICONS.door, c: "#8d9ab8", nohi: true }));
       this._svcs().forEach((k) => {
         if (k === "camwall") cells.push(this._mxCell("s:" + k, { id: k, n: SV[k].n, v: String(this._wallCams().length), l: "cameras on one screen", nohi: true }));
+        else if (k === "videos") cells.push(this._mxCell("s:" + k, { id: k, n: SV[k].n, v: String(((this._mu || {}).videos || []).length), l: "muse.ai videos", nohi: true }));
         else if (k === "house") cells.push(this._mxCell("s:" + k, { id: k, n: SV[k].n, v: "3D", l: "open the house", nohi: true }));
         else this._mxCells("s:" + k).forEach((h) => { if (!h.includes('data-icfull="1"')) cells.push(h.replace(/ data-hi="[^"]*"/, "")); });   /* a full intercom is shown by the cards below */
       });
@@ -6501,6 +6514,43 @@ class QuintDashboard extends HTMLElement {
     if (!best) best = { c: Math.ceil(Math.sqrt(n)), r: Math.ceil(n / Math.ceil(Math.sqrt(n))), score: 0 };
     const minH = 96, height = Math.max(H, best.r * minH + gap * (best.r - 1));
     return { ...best, gap, height };
+  }
+  /* muse.ai (now Skiv) videos: the server keeps the API key, the page only gets the list and plays it in the Skiv player */
+  _muOn() { const m = this._mu; return !!(m && m.on && (m.videos || []).length); }
+  _muLoad() {
+    if (!this._h || !this._h.callApi) return;
+    this._h.callApi("GET", "quint/muse").then((d) => { this._mu = d && typeof d === "object" ? d : { on: false }; this._draw(true); }).catch(() => {});
+  }
+  async _muAct(v) {
+    if (!this._admin() || this._muBusy) return;
+    let body;
+    if (v === "key") { const el = this.shadowRoot.getElementById("mu-key"), k = el ? el.value.trim() : ""; if (!k) return this._toast("Paste the API key first"); body = { action: "key", key: k }; }
+    else if (v === "clear") { if (!confirm("Remove the muse.ai key? The Videos page goes away until a key is saved again.")) return; body = { action: "clear" }; }
+    else body = { action: "refresh" };
+    this._muBusy = true; this._draw(true);
+    try {
+      this._mu = (await this._h.callApi("POST", "quint/muse", body)) || { on: false };
+      const el = this.shadowRoot.getElementById("mu-key"); if (el) el.value = "";
+      const n = (this._mu.videos || []).length;
+      this._toast(v === "clear" ? "Key removed" : this._mu.err ? "muse.ai: " + this._mu.err : n + " video" + (n === 1 ? "" : "s") + " loaded");
+    } catch (e) { this._toast(this._err(e, "muse.ai did not answer")); }
+    this._muBusy = false; this._draw(true);
+  }
+  _muDur(s) { s = Math.round(+s || 0); if (!s) return ""; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; }
+  _musePage() {
+    const E = (t) => this._esc(t), m = this._mu || {}, all = m.videos || [], cols = m.cols || [];
+    const head = `${this._top()}<h1>${SV.videos.i} ${E(SV.videos.n)}</h1>`;
+    if (!this._muOn()) return head + `<div class="bc" style="max-width:640px;margin-top:10px"><div class="lbl">${!m.on ? "No muse.ai account is connected yet." : m.err ? E("The videos could not be loaded: " + m.err) : "No videos to show yet. Only public, unlisted and hidden videos can be played here."}${this._admin() ? " Set it up in Settings → muse.ai videos." : ""}</div></div>`;
+    const col = cols.find((x) => x.id === this._muCol), ids = col ? new Set(col.v) : null, list = all.filter((v) => !ids || ids.has(v.id));
+    const chips = cols.length ? `<div class="mu-ch"><button class="${col ? "" : "on"}" data-mu="col|">All</button>${cols.map((x) => `<button class="${col && col.id === x.id ? "on" : ""}" data-mu="col|${E(x.id)}">${E(x.n)}</button>`).join("")}</div>` : "";
+    const tile = (v) => `<button class="mu-v" data-k="mu:${E(v.id)}" data-mu="play|${E(v.id)}" title="${E(v.t)}"><span class="mu-th">${v.img ? `<img src="${E(v.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<i>${SV.videos.i}</i>${v.d ? `<em>${this._muDur(v.d)}</em>` : ""}</span><b>${E(v.t)}</b></button>`;
+    return head + chips + `<div class="mu-g">${list.map(tile).join("")}</div>`;
+  }
+  _muSheet() {
+    const id = this._muPlay; if (!id) return "";
+    const v = ((this._mu || {}).videos || []).find((x) => x.id === id); if (!v) return "";
+    const E = (t) => this._esc(t);
+    return `<div class="ov" data-k="mu-ov" data-mu="bg"><div class="mu-pl"><div class="mu-pf"><iframe src="https://skiv.com/embed/${encodeURIComponent(id)}?autoplay=1&amp;logo=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" title="${E(v.t)}"></iframe></div><div class="mu-pt"><b>${E(v.t)}</b><button class="sbtn" data-mu="close">Close</button></div></div></div>`;
   }
   _wallPage() {
     const E = (t) => this._esc(t), H = this._h.states, w = this._wallCfg(), ids = this._wallCams();
@@ -7145,7 +7195,7 @@ class QuintDashboard extends HTMLElement {
     const sec = (t, note, rows) => `<div class="ssec"><div class="shd"><span>${t}</span>${note ? `<small>${note}</small>` : ""}</div>${rows}</div>`;
     const tg = (on, a) => `<button class="sw ${on ? "on" : ""}" ${a}></button>`;
     const up = (a, v, off) => `<button class="ib2" data-s="${a}|${v}" ${off ? "disabled" : ""}>${a.endsWith("up") ? "▲" : "▼"}</button>`;
-    const tabs = !this._admin() ? [...(this._mgr() ? [["users", "Users", "add users, limit services and rooms"], ["updates", "Updates", "automatic updates and restart"]] : []), ["scenes", "Scenes", "add your own scenes"], ...(this._schedOk() ? [["sched", "Schedules", "run devices at set times"]] : []), ["ntf", "Notifications", "choose which alerts you see"], ...(this._look() ? [["rphoto", "Room photos", "pick a photo per room"], ["bg", "Background", "change it on this device"]] : [])] : [["general", "General", "title, background, layout"], ["ntf", "Notifications", "alerts for everyone"], ["pages", "Pages", "services, order, titles"], ["rooms", "Rooms", "floors, order and names"], ["rphoto", "Room photos", "background of each room"], ["devices", "Devices", "a card for every device, where it shows"], ["thermo", "Thermostat", "modes, presets, fan, KNX"], ["knxt", "KNX thermostat", "own thermostat from group addresses"], ["knxd", "KNX devices", "lights, shutters, sensors and more"], ["security", "Security", "alarm, locks, sensors, the security card"], ["rdev", "Room devices", "hide or show devices room by room"], ["srooms", "Service rooms", "hide unused rooms in each service"], ["home", "Home page", "clock, weather, services"], ["tiles", "Home tiles", "choose devices per tile"], ["grp", "Group control", "all lights, shades and more at once"], ["wall", "Camera wall", "many cameras on one screen"], ["intercom", "Intercoms", "cameras, door, calls"], ["autos", "Automations", "choose what users can run"], ["sched", "Schedules", "run devices at set times"], ["users", "Users", "add users, limit services and rooms"], ["access", "Access", "default page and lock users"], ["h3d", "3D house", this._h3d().show ? "shown on Home" : "hidden"], ["ai", "AI assistant", "voice commands, wake word, AI agent"], ["adv", "Advanced", "auto-return, quiet hours, user limits"], ["health", "Health", this._healthSub()], ["updates", "Updates", "automatic updates and restart"], ["scenes", "Scenes", "add and edit scenes"], ["bg", "Background", "your own on this device"], ["cards", "Cards", "custom cards you added"]];
+    const tabs = !this._admin() ? [...(this._mgr() ? [["users", "Users", "add users, limit services and rooms"], ["updates", "Updates", "automatic updates and restart"]] : []), ["scenes", "Scenes", "add your own scenes"], ...(this._schedOk() ? [["sched", "Schedules", "run devices at set times"]] : []), ["ntf", "Notifications", "choose which alerts you see"], ...(this._look() ? [["rphoto", "Room photos", "pick a photo per room"], ["bg", "Background", "change it on this device"]] : [])] : [["general", "General", "title, background, layout"], ["ntf", "Notifications", "alerts for everyone"], ["pages", "Pages", "services, order, titles"], ["rooms", "Rooms", "floors, order and names"], ["rphoto", "Room photos", "background of each room"], ["devices", "Devices", "a card for every device, where it shows"], ["thermo", "Thermostat", "modes, presets, fan, KNX"], ["knxt", "KNX thermostat", "own thermostat from group addresses"], ["knxd", "KNX devices", "lights, shutters, sensors and more"], ["security", "Security", "alarm, locks, sensors, the security card"], ["rdev", "Room devices", "hide or show devices room by room"], ["srooms", "Service rooms", "hide unused rooms in each service"], ["home", "Home page", "clock, weather, services"], ["tiles", "Home tiles", "choose devices per tile"], ["grp", "Group control", "all lights, shades and more at once"], ["wall", "Camera wall", "many cameras on one screen"], ["muse", "muse.ai videos", this._mu && this._mu.on ? "connected" : "your videos on their own page"], ["intercom", "Intercoms", "cameras, door, calls"], ["autos", "Automations", "choose what users can run"], ["sched", "Schedules", "run devices at set times"], ["users", "Users", "add users, limit services and rooms"], ["access", "Access", "default page and lock users"], ["h3d", "3D house", this._h3d().show ? "shown on Home" : "hidden"], ["ai", "AI assistant", "voice commands, wake word, AI agent"], ["adv", "Advanced", "auto-return, quiet hours, user limits"], ["health", "Health", this._healthSub()], ["updates", "Updates", "automatic updates and restart"], ["scenes", "Scenes", "add and edit scenes"], ["bg", "Background", "your own on this device"], ["cards", "Cards", "custom cards you added"]];
     const adm = this._admin();
     const tsSeg = (cur, attr, none) => `<div class="seg sm tsz">${Object.entries(TSIZES).map(([k, t]) => `<button class="${cur === k ? "on" : ""}" ${attr}="${attr === "data-s" ? "tsz|" : "tsd|"}${k}">${t.n}</button>`).join("")}${none ? `<button ${attr}="tsd|">Same as shared</button>` : ""}</div>`;
     const SCI = [["aurora", "Aurora", "Soft moving colours with a big clock. Shows home status and notifications"], ["night", "Starry night", "Dark sky with a moon and a dim clock. Easy on the eyes at night"], ["analog", "Classic analog", "A large analog clock with the date, home status and notifications"], ["frame", "Photo frame", "Your own saver photo slowly moving, with the time on top"], ["home", "Home overview", "The essentials at a glance: time, security, lights, temperature, music and notifications"]];
@@ -7472,7 +7522,7 @@ class QuintDashboard extends HTMLElement {
           row("Add any entity", "lights, switches, shades, cameras, sensors, scenes, a smoke or water sensor: anything. It gets the buttons that fit its type. You can also add entities with ＋ on the card", `<div class="the" style="flex-wrap:wrap"><select data-secd="1" style="width:auto;max-width:170px">${(() => { const dm = {}; Object.keys(S).forEach((i) => { const k = i.split(".")[0]; dm[k] = (dm[k] || 0) + 1; }); return [["", "All types"], ...Object.keys(dm).sort().map((k) => [k, k.replace(/_/g, " ") + " (" + dm[k] + ")"])].map(([v, l]) => `<option value="${v}" ${(this._secDom || "") === v ? "selected" : ""}>${E(l)}</option>`).join(""); })()}</select><input type="text" data-secx="1" list="secx-l" placeholder="Type a name or entity id" autocomplete="off" style="width:230px"><datalist id="secx-l">${this._opts(this._secDom || "")}</datalist></div>`)) +
         sec("Preview", "", `<div style="max-width:560px;padding:4px 2px 8px">${this._secCard()}</div>`);
     } else if (tab === "srooms") {
-      const sv = this._svcsAll().filter((k) => k !== "intercom" && k !== "automations" && k !== "camwall" && k !== "clock"), cur = sv.includes(this._sr) ? this._sr : sv[0], rs = (c.rooms || []).filter((r) => r.on !== false), HH = (c.roomHide || {})[cur] || [];
+      const sv = this._svcsAll().filter((k) => k !== "intercom" && k !== "automations" && k !== "camwall" && k !== "videos" && k !== "clock"), cur = sv.includes(this._sr) ? this._sr : sv[0], rs = (c.rooms || []).filter((r) => r.on !== false), HH = (c.roomHide || {})[cur] || [];
       const cnt = (r) => (isCs(cur) ? this._csItems(r.id, cur).length : this._ents(cur, r.id).length);
       body = !cur ? sec("Service rooms", "", '<div class="lbl" style="padding:6px 4px 12px">No services yet.</div>') :
         sec("Service", "choose a service, then switch off the rooms that do not use it. They disappear from that service's page",
@@ -7547,6 +7597,14 @@ class QuintDashboard extends HTMLElement {
           return row(`${T0[2]} ${E(g.name)}`, E(T0[1] + " · " + (g.all ? "all devices (" + r.n + " now)" : r.n + " of " + all.n + " devices") + (r.kd.length ? ", " + r.kd.length + " from KNX" : "")), `<div class="btns" style="margin:0;justify-content:flex-end"><button data-s="gpmv|${E(g.id)}|-1" ${i ? "" : "disabled"} title="Move up">▲</button><button data-s="gpmv|${E(g.id)}|1" ${i < G.length - 1 ? "" : "disabled"} title="Move down">▼</button><button data-s="gpedit|${E(g.id)}">Edit</button><button data-s="gpdel|${E(g.id)}">Delete</button></div>`); }).join("")
           : '<div class="lbl" style="padding:6px 4px 12px">No group yet. Press Add group.</div>')) +
       `<div class="lbl" style="margin:0 4px 14px">Each group is one tile on the Home page, next to the other tiles, with its own buttons and what is on or open now. Tap the name of a lighting, switch, fan or climate tile to switch the whole group. Lighting, switches, fans and climate have All on and All off. Shades have Open all, Stop and Close all. Locks only have Lock all, so nothing is ever unlocked from here. Media has Pause all and Turn all off. Devices that are unavailable are skipped. KNX devices you added are included. A group with no devices left is hidden.</div>`;
+    } else if (tab === "muse") {
+      const m = this._mu || {}, H = c.svcHide || [], n = (m.videos || []).length, busy = this._muBusy ? "disabled" : "";
+      const st = !m.on ? "not connected" : m.err ? "connected, but the last check failed: " + m.err : `${n} video${n === 1 ? "" : "s"} ready${m.skipped ? ` · ${m.skipped} private, password or still processing (not shown)` : ""}`;
+      body = sec("muse.ai videos", "muse.ai is now called Skiv. Your videos get their own page with a player, for every user",
+        row("Status", E(st), m.on ? `<button class="sbtn" data-s="muse|refresh" ${busy}>Refresh</button><button class="sbtn" data-s="muse|clear" ${busy}>Remove key</button>` : "") +
+        row(m.on ? "Change API key" : "API key", "in the Skiv (muse.ai) app, open Settings and copy the API key. It is kept on the Home Assistant server and never shown again", `<input type="password" id="mu-key" autocomplete="off" spellcheck="false" placeholder="paste the key"><button class="sbtn pri2" data-s="muse|key" ${busy}>${this._muBusy ? "Checking…" : "Save key"}</button>`) +
+        row("Show in the bottom bar", "switch off to hide the page for everyone", tg(!H.includes("videos"), 'data-s="svcvis|videos"'))) +
+        `<div class="lbl" style="padding:2px 4px 10px">Only public, unlisted and hidden videos are listed, because private and password videos cannot be played outside your Skiv account. Collections show as filters at the top of the page. The list refreshes every 5 minutes.</div>`;
     } else if (tab === "wall") {
       const w = this._wallCfg(), all = this._wallAll(), chosen = w.ids.filter((i) => all.includes(i)), H = c.svcHide || [], shown = this._wallCams().length;
       const camRow = (id, on, pos) => row(E(this._nm(id)), E(id), `${on ? `<button class="ib2" data-s="wall|up|${E(id)}" ${pos === 0 ? "disabled" : ""}>▲</button><button class="ib2" data-s="wall|dn|${E(id)}" ${pos === chosen.length - 1 ? "disabled" : ""}>▼</button>` : ""}${tg(on, `data-s="wall|cam|${E(id)}"`)}`);
@@ -7670,7 +7728,7 @@ class QuintDashboard extends HTMLElement {
     if (!force && (this._drag || (ae && ["INPUT", "SELECT"].includes(ae.tagName)))) return;
     if (this._v.p === "intercom" && !this._icOn()) this._v = { p: "home" };
     if (this._v.p === "h3edit" && !this._admin()) this._v = { p: "home" };
-    if (this._perm()) { const v = this._v; if ((["cameras", "security", "intercom", "automations", "camwall", "house"].includes(v.p) && !this._svOk(v.p)) || (v.p === "rooms" && v.svc && !this._svOk(v.svc)) || (v.p === "room" && !this._svOk("rooms"))) this._v = { p: "home" }; }
+    if (this._perm()) { const v = this._v; if ((["cameras", "security", "intercom", "automations", "camwall", "videos", "house"].includes(v.p) && !this._svOk(v.p)) || (v.p === "rooms" && v.svc && !this._svOk(v.svc)) || (v.p === "room" && !this._svOk("rooms"))) this._v = { p: "home" }; }
     const c = this._c;
     this._track = new Set(Object.keys(this._h.states).filter((i) => this._svcOf(i) || i.startsWith("scene.") || i.startsWith("weather.") || i === "sun.sun"));
     Object.values(c.custom).flat().forEach((x) => x.entity && this._track.add(x.entity));
@@ -7689,7 +7747,7 @@ class QuintDashboard extends HTMLElement {
     this._svcs().forEach((s) => pages.push([s, (p === "rooms" && V.svc === s) || p === s, this._tileGo(s), SV[s].i, SV[s].n, SV[s].c]));
     this._pgs = pages;
     this._roomBg = "";
-    let body = p === "home" ? this._addHint() + this._home() : p === "rooms" ? this._roomsPage() : p === "room" ? this._areaPage() : p === "cameras" ? this._list("cameras") : p === "security" ? this._secPage() : p === "intercom" ? this._icPage() : p === "automations" ? this._autoPage() : p === "camwall" ? this._wallPage() : p === "house" ? this._housePage() : p === "h3edit" ? this._h3editPage() : this._settings();
+    let body = p === "home" ? this._addHint() + this._home() : p === "rooms" ? this._roomsPage() : p === "room" ? this._areaPage() : p === "cameras" ? this._list("cameras") : p === "security" ? this._secPage() : p === "intercom" ? this._icPage() : p === "automations" ? this._autoPage() : p === "camwall" ? this._wallPage() : p === "videos" ? this._musePage() : p === "house" ? this._housePage() : p === "h3edit" ? this._h3editPage() : this._settings();
     if (p !== "home" && p !== "room" && p !== "house" && p !== "h3edit") body = `<div class="page${p === "camwall" ? " wallpage" : ""}">${body}</div>`;
     if ((this._roomBg || "") !== (this._rbgOn || "")) {
       this._rbgOn = this._roomBg || "";
@@ -7713,7 +7771,7 @@ class QuintDashboard extends HTMLElement {
     const cr = this._credit(), adm = this._admin();
     const sy = this.scrollTop;
     const vk = JSON.stringify(V), changed = this._vk !== vk;
-    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._auDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._voOrb()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}`;
+    const html = `<div class="bgl"><i></i></div><div class="app${p === "h3edit" ? " ed" : ""}${p === "home" && this._h3dImm() ? " imm" : ""}${p === "home" && this._h3dPImm() ? " pim" : ""}">${phone ? pbar : `<button class="gb nbell tbell" data-ntf="open" title="Notifications">${BELL_I}${this._nList().some((x) => !x.read) ? `<span class="nbd">${this._nList().filter((x) => !x.read).length > 9 ? "9+" : this._nList().filter((x) => !x.read).length}</span>` : ""}</button>`}<main class="${changed ? "anim" : ""}">${body}</main>${phone ? "" : `<nav><div class="tabs2">${tabs}</div><div class="nr">${cr ? `<span class="cr">${cr}</span>` : ""}${this._voOn() ? `<button class="gb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="gb" data-pers="open" title="Background">${PALETTE_I}</button><button class="gb" data-go='{"p":"settings"}' title="Settings">${GEAR_I}</button></div></nav>`}</div>${more}${this._dialog()}${this._secPad()}${this._secAddDlg()}${this._abDlg()}${this._scDialog()}${this._auDialog()}${this._persDialog()}${this._devSheet()}${this._kdSheet()}${this._ktSheet()}${this._voSheet()}${this._voOrb()}${this._gpSheet()}${this._icSheet()}${this._spSheet()}${this._g2Sheet()}${this._icSaySheet()}${this._icMsgSheet()}${this._ntfPanel()}${this._camView()}${this._muSheet()}`;
     if (html === this._last) { Object.values(this._lvc || {}).forEach((e) => (e.hass = this._h)); Object.values(this._h3el || {}).forEach((e) => (e.hass = this._h)); if (this._h3panel) this._h3panel.hass = this._h; if (this._h3dNeedsFit()) this._mountLv(); return; }
     this._last = html; this._vk = vk;
     const tpl = document.createElement("template");
