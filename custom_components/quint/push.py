@@ -15,7 +15,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
+from .const import STORE
 from .push_rules import (
     classify_change,
     clean_push,
@@ -43,7 +43,7 @@ class QuintPush:
     def __init__(self, hass: HomeAssistant, config_store: Store) -> None:
         self.hass = hass
         self._config_store = config_store
-        self._log_store: Store = Store(hass, 1, f"{DOMAIN}.pushlog")
+        self._log_store: Store = Store(hass, 1, f"{STORE}.pushlog")
         self._cfg: dict[str, Any] = {}
         self._log: list[dict[str, Any]] = []
         self._open: dict[str, list] = {}      # entity -> [since, done]

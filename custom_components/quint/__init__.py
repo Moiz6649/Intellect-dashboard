@@ -1,6 +1,7 @@
 """Intellect Dashboard (domain quint) – Savant-style sidebar dashboard for Home Assistant."""
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from homeassistant.components import frontend, panel_custom
@@ -9,7 +10,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, PANEL_PATH, STATIC_URL, VERSION
+from .const import DOMAIN, PANEL_PATH, STATIC_URL, STORE, VERSION
+
+_LOGGER = logging.getLogger(__name__)
 from .neon import async_setup_neon, async_unload_neon
 from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
@@ -661,12 +664,16 @@ def _register_services(hass: HomeAssistant, store: Store) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    family = hass.data.setdefault("_quint_family", DOMAIN)   # the Quint and the Intellect package share everything: only one of them can run
+    if family != DOMAIN:
+        _LOGGER.error("Quint (domain quint) and Intellect (domain intellect) cannot run together: %s is running, remove the %s entry", family, DOMAIN)
+        return False
     data = hass.data.setdefault(DOMAIN, {})
     if not data.get("static"):
-        store = Store(hass, 1, f"{DOMAIN}.config")
+        store = Store(hass, 1, f"{STORE}.config")
         hass.http.register_view(QuintConfigView(store, hass))
         hass.http.register_view(QuintPushView(hass))
-        hass.http.register_view(QuintPrefsView(Store(hass, 1, f"{DOMAIN}.prefs")))
+        hass.http.register_view(QuintPrefsView(Store(hass, 1, f"{STORE}.prefs")))
         hass.http.register_view(QuintThermoView(hass, store))
         knx = QuintKnx(hass, store)
         data["knx"] = knx
@@ -682,8 +689,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(QuintUsersView(hass, store))
         hass.http.register_view(QuintVersionView(hass, updater))
         hass.http.register_view(QuintUpdateView(updater))
-        hass.http.register_view(QuintBackgroundView(Store(hass, 1, f"{DOMAIN}.background")))
-        hass.http.register_view(QuintRoomImageView(Store(hass, 1, f"{DOMAIN}.roomimg")))
+        hass.http.register_view(QuintBackgroundView(Store(hass, 1, f"{STORE}.background")))
+        hass.http.register_view(QuintRoomImageView(Store(hass, 1, f"{STORE}.roomimg")))
         await hass.http.async_register_static_paths(
             [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), False)]
         )
@@ -716,6 +723,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if hass.data.get("_quint_family") == DOMAIN:
+        hass.data.pop("_quint_family", None)
     frontend.async_remove_panel(hass, PANEL_PATH)
     await async_unload_neon(hass, entry)
     updater = hass.data.get(DOMAIN, {}).get("updater")

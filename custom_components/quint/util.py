@@ -33,7 +33,7 @@ def is_newer(candidate: object, current: object) -> bool:
 def looks_like_quint(*texts: object) -> bool:
     """Used to find the HACS update entity that belongs to this integration."""
     blob = " ".join(str(t) for t in texts if t).lower()
-    return "quint" in blob
+    return "quint" in blob or "intellect" in blob
 
 
 def clean_perms(raw: object, keep: dict | None = None, protect: str = "") -> dict:

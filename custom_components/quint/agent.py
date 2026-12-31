@@ -18,7 +18,7 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 from homeassistant.helpers.storage import Store
 from homeassistant.util.json import JsonObjectType
 
-from .const import DOMAIN
+from .const import STORE
 from .knx import KD_KINDS
 from .panel_ai import (
     ACTIONS,
@@ -61,7 +61,7 @@ class _Ctx:
     def __init__(self, hass: HomeAssistant, cfg_store: Store, knx) -> None:
         self.hass = hass
         self.cfg = cfg_store
-        self.prefs = Store(hass, 1, f"{DOMAIN}.prefs")
+        self.prefs = Store(hass, 1, f"{STORE}.prefs")
         self.knx = knx
 
     async def user(self, llm_context: llm.LLMContext):
