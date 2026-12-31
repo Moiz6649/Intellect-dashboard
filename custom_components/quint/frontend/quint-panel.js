@@ -1868,12 +1868,12 @@ class QuintDashboard extends HTMLElement {
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
   disconnectedCallback() { clearInterval(this._ivP); clearInterval(this._ivV); if (this._pfVis) { document.removeEventListener("visibilitychange", this._pfVis); this._pfVis = null; } this._voWakeStop(); this._g2Stop(); this._cvStop(); this._hOff(); clearInterval(this._iv4); clearInterval(this._iv); clearInterval(this._iv2); clearInterval(this._iv3); clearInterval(this._iv5); clearInterval(this._iv6); clearInterval(this._iv7); clearInterval(this._nsi); this._wakeOff(); if (this._amb) this._ambHide(); if (this._actf) ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach((ev) => window.removeEventListener(ev, this._actf, true)); if (this._visf) document.removeEventListener("visibilitychange", this._visf); if (this._auf) ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.removeEventListener(ev, this._auf, { capture: true })); window.removeEventListener("keydown", this._kd); if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._wrs) window.removeEventListener("resize", this._wrs); if (window.quintBack === this._qb) delete window.quintBack; Object.values(this._tsub || {}).forEach((p) => p.then((u) => u()).catch(() => {})); this._tsub = {}; this._conn = null; }
-  set panel(p) { this._title = (p && p.config && p.config.title) || "Quint"; this._neon = (p && p.config && p.config.neon) || this._neon || null; }
+  set panel(p) { this._title = (p && p.config && p.config.title) || "Intellect"; this._neon = (p && p.config && p.config.neon) || this._neon || null; }
   set narrow(n) { if (n === this._narrow) return; this._narrow = n; this._draw(true); }
   set route(r) {}
-  setConfig(config) { this._title = (config && config.title) || "Quint"; }
+  setConfig(config) { this._title = (config && config.title) || "Intellect"; }
   getCardSize() { return 12; }
-  static getStubConfig() { return { title: "Quint" }; }
+  static getStubConfig() { return { title: "Intellect" }; }
 
   set hass(h) {
     this._h = h;
@@ -4192,7 +4192,7 @@ class QuintDashboard extends HTMLElement {
   /* ---------- pages ---------- */
   _brand() {
     const menu = !this._locked() && (this._narrow || localStorage.getItem("quint_full") === "1") ? `<button class="ib" data-tog="menu:0">☰</button>` : "";
-    return `<div class="brand">${menu}<span>${this._esc(this._c.title || this._title || "Quint")}</span></div>`;
+    return `<div class="brand">${menu}<span>${this._esc(this._c.title || this._title || "Intellect")}</span></div>`;
   }
   _top(back = true) { return `<div class="top">${this._brand()}${back ? `<button class="back" data-go='{"p":"home"}'>‹ Home</button>` : ""}</div>`; }
   _credit() { const t = this._c.credit; return this._esc(t === undefined ? "Intellect by Quinteca" : t); }
@@ -4512,7 +4512,7 @@ class QuintDashboard extends HTMLElement {
   }
   _ambParts(st, pv) {
     const E = (t) => this._esc(t), c = this._c, wx = c.noWeather ? null : this._wx(), L = this._h.locale, lang = (L && L.language) || undefined, now = new Date();
-    const brand = E(c.title || this._title || "Quint"), cr = this._credit(), hr = now.getHours();
+    const brand = E(c.title || this._title || "Intellect"), cr = this._credit(), hr = now.getHours();
     const dl = now.toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" }), ds = now.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" }).toUpperCase().replace(/,/g, "");
     const g = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
     const wshort = wx ? wx.t.split(" · ").slice(0, 2).join(" · ") : "";
@@ -7200,7 +7200,7 @@ class QuintDashboard extends HTMLElement {
       sec("Tile size", "the size of every tile and card for all users; a person can pick another size on their own device",
         row("Quick size", "one size for every screen: extra large, large, medium, small or extra small. Or leave it on automatic and tune each screen below", tsSeg(TSIZES[c.tsz] ? c.tsz : "", "data-s")) + [["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Computer and wall screen"]].map(([k, n]) => { const v = c.tszd && Number.isFinite(+c.tszd[k]) ? +c.tszd[k] : Math.round((TSIZES[c.tsz] ? TSIZES[c.tsz].z : TZ_AUTO[k]) * 100); return row("Tile size · " + n, `smaller shows more tiles, larger is easier to touch. Now <b class="tzv">${v}%</b>`, `<input type="range" min="60" max="130" step="5" value="${v}" data-tzd="${k}"><span class="lbl" style="min-width:70px">Small → Big</span>`); }).join("") + row("Automatic size", "forget the sizes above: the tiles fit the screen on their own", `<button class="sbtn" data-s="tszd0|">Automatic</button>`) + row("Tile background", `how much you see of the tile behind its text: from invisible to solid. Now <b>${this._ta()}%</b>`, `<input type="range" min="0" max="100" step="5" value="${this._ta()}" data-ta="1"><span class="lbl" style="min-width:70px">Invisible → Solid</span>`)) +
       sec("Appearance", "",
-        row("Client name", "written top left on every page", `<input type="text" data-ttl value="${E(c.title || "")}" placeholder="${E(this._title || "Quint")}">`) +
+        row("Client name", "written top left on every page", `<input type="text" data-ttl value="${E(c.title || "")}" placeholder="${E(this._title || "Intellect")}">`) +
         row("Bottom text", "written next to the settings button, bottom right (empty = hide)", `<input type="text" data-cred value="${E(c.credit === undefined ? "Intellect by Quinteca" : c.credit)}" placeholder="Intellect by Quinteca">`) +
         row("Greeting name", "shown on the home page", `<input type="text" data-uname value="${E(c.name || "")}" placeholder="${E((this._h.user && this._h.user.name) || "")}">`)) +
       sec("Background", "everything sits on top of this",
@@ -7338,10 +7338,6 @@ class QuintDashboard extends HTMLElement {
           (vo.ha !== false ? row("Assistant", AG ? (AG.length ? AG.length + " found in Home Assistant" : "none found: add a conversation integration in Home Assistant") : "press Load to see the assistants of Home Assistant; empty uses the default one",
               (AG && AG.length ? `<select data-vocfg="agent" style="width:220px"><option value="">Default assistant</option>${AG.map((a) => `<option value="${E(a.id)}" ${vo.agent === a.id ? "selected" : ""}>${E(a.name || a.id)}</option>`).join("")}</select>` : `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) + `<button class="sbtn" data-s="aiagents|1">Load</button>`) +
             row("Try it", "sends this sentence to the assistant and shows its answer", `<input type="text" data-aitest="1" value="${E(this._aiTestQ || "What can you do?")}" style="width:200px"><button class="sbtn" data-s="aitest|1">Ask</button>`) + (this._aiTestA ? `<div class="lbl" style="padding:2px 4px 10px">${E(this._aiTestA)}</div>` : "") : "")) : "");
-      const mcpUrl = (this._h && this._h.hassUrl ? this._h.hassUrl("/api/mcp/intellect") : location.origin + "/api/mcp/intellect");
-      body += sec("AI apps (Muse, Claude, ChatGPT)", "an AI app can control the devices of this panel, and nothing else",
-        row("Address for the AI app", "add the Model Context Protocol Server integration in Home Assistant once (Settings, Devices and services). Then paste this address as a custom connector in the AI app and sign in with a Home Assistant user", `<input type="text" readonly value="${E(mcpUrl)}" style="width:320px" onclick="this.select()">`)) +
-        `<div class="lbl" style="padding:2px 4px 10px">The AI app sees the devices you added to the panel, the KNX thermostats and KNX devices of Quint and the scenes. A user with limits in Settings, Users keeps the same limits in the AI app. Locks, alarms, doors, gates, garages and windows are only read, never changed. The address of Home Assistant's own Assist (/api/mcp/assist) still reaches every device exposed to Assist.</div>`;
     } else if (tab === "health") {
       const h = this._health();
       body = sec("Offline devices", h.off.length ? h.off.length + " not answering" : "all answering", (h.off.map((x) => row(E(x.name), `${x.room ? E(x.room) + " · " : ""}${x.since ? "offline for " + x.since + " · " : ""}${E(x.id)}`, `<button class="sbtn" data-s="hhide|${E(x.id)}">Hide</button>`)).join("") || '<div class="lbl" style="padding:6px 4px 12px">Everything is answering.</div>') + '<div class="lbl" style="padding:8px 4px 4px">Hide removes a device from every page. Save to keep it.</div>') +
@@ -7710,7 +7706,7 @@ class QuintDashboard extends HTMLElement {
       const back = this._parentOf(V) || "";
       const hamb = !this._locked() && (this._narrow || localStorage.getItem("quint_full") === "1");
       const nU = this._nList().filter((x) => !x.read).length;
-      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Quint")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
+      pbar = `<header class="pbar">${back ? `<button class="pb" data-hb="1" data-go='${JSON.stringify(back)}' title="Back">${CHEV_I}</button>` : hamb ? `<button class="pb" data-tog="menu:0" title="Menu">☰</button>` : ""}<div class="pt">${p === "home" ? `<b>${this._esc(this._c.title || this._title || "Intellect")}</b><i></i><span>home</span>` : `<span class="pn">${this._esc(pt)}</span>`}</div><div class="pr">${p !== "home" ? `<button class="pb" data-go='{"p":"home"}' title="Home">${HOME_I}</button>` : ""}${this._voOn() ? `<button class="pb ${this._voWakeOn() && this._voSR() ? "vow" + (this._voWakeRun() ? "" : " wait") : ""}" data-vo="open" title="Voice assistant">${MIC_I}</button>` : ""}<button class="pb nbell" data-ntf="open" title="Notifications">${BELL_I}${nU ? `<span class="nbd">${nU > 9 ? "9+" : nU}</span>` : ""}</button><button class="pb" data-more="open" title="Menu">${MORE_I}</button></div></header>`;
     } else {
       tabs = `<span class="tind" data-id="tind" data-ks="1"></span>` + pages.map((x) => tab(x[1] ? "act" : "", x[2], x[3], x[4], x[5])).join("");
     }

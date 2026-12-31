@@ -1,6 +1,6 @@
 {
   "domain": "quint",
-  "name": "Quint Dashboard",
+  "name": "Intellect",
   "codeowners": [],
   "config_flow": true,
   "dependencies": [
@@ -9,10 +9,10 @@
     "panel_custom",
     "websocket_api"
   ],
-  "documentation": "https://github.com/YOUR-USER/quint-dashboard",
+  "documentation": "https://github.com/Moiz6649/Intellect-dashboard",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/YOUR-USER/quint-dashboard/issues",
+  "issue_tracker": "https://github.com/Moiz6649/Intellect-dashboard/issues",
   "requirements": [],
   "version": "1.135.0",
   "after_dependencies": [

@@ -1,4 +1,4 @@
-"""Constants for Quint Dashboard."""
+"""Constants for Intellect Dashboard (the domain stays "quint" so existing installs keep working)."""
 DOMAIN = "quint"
 VERSION = "1.135.0"
 PANEL_PATH = "quint"
