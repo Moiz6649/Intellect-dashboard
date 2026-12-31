@@ -1,5 +1,5 @@
 """Constants for Intellect Dashboard (the domain stays "quint" so existing installs keep working)."""
 DOMAIN = "quint"
-VERSION = "1.135.0"
+VERSION = "1.136.0"
 PANEL_PATH = "quint"
 STATIC_URL = "/quint_static"

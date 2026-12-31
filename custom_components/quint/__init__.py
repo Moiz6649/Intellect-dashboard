@@ -15,6 +15,7 @@ from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
 from .knx import FUNCS as KNX_FUNCS, KD_KINDS, QuintKnx, clean_kd, clean_kt, is_ga
 from .automations import QuintAutos
+from . import agent
 from .util import clean_perms, kt_all, clean_scenes, inherit_perms, clean_thermo_cond, clean_thermo_map, guess_thermo, is_newer, thermo_call, thermo_cond_ok, valid_image, valid_new_user
 
 
@@ -670,6 +671,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         knx = QuintKnx(hass, store)
         data["knx"] = knx
         hass.http.register_view(QuintKnxView(knx, store))
+        data["store"] = store
         autos = QuintAutos(hass, store, knx)
         data["autos"] = autos
         hass.http.register_view(QuintAutoView(autos, store))
@@ -690,6 +692,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await data["push"].async_start()
     await data["knx"].async_start()
     await data["autos"].async_start()
+    if not data.get("agent_off"):
+        # the panel as an AI tool set: the MCP server offers it at /api/mcp/intellect (Muse, Claude, ChatGPT ...)
+        data["agent_off"] = agent.async_register(hass, data["store"], data["knx"])
     title = entry.data.get("title", "Intellect")
     neon = await async_setup_neon(hass, entry)
     js = Path(__file__).parent / "frontend" / "quint-panel.js"
@@ -725,6 +730,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     autos = hass.data.get(DOMAIN, {}).get("autos")
     if autos:
         autos.stop()
+    agent_off = hass.data.get(DOMAIN, {}).pop("agent_off", None)
+    if agent_off:
+        agent_off()
     guard = hass.data.get(DOMAIN, {}).pop("guard", None)
     if guard:
         frontend.remove_extra_js_url(hass, guard)
