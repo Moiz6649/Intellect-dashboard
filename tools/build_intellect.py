@@ -4,7 +4,8 @@
     python3 tools/build_intellect.py <output folder>
 
 The output is a complete repository: custom_components/intellect, hacs.json, README.md, LICENSE, ANDROID_APP.md.
-What changes: the folder, the domain, the panel path /intellect, the API paths /api/intellect/..., the static path and the name.
+What changes: the folder, the domain, the API paths /api/intellect/..., the static path and the name.
+The panel path is /intellect in both packages already (the old /quint is a hidden page that sends the browser on).
 What does not change on purpose: the files in .storage (quint.*) and the browser storage keys, so a Quint install can switch to
 Intellect and keeps all its settings; the custom element name quint-panel; window.quintBack() (window.intellectBack() is added).
 """
@@ -41,10 +42,9 @@ def main(out: Path) -> None:
     cc = out / "custom_components" / NEW
     shutil.copytree(SRC / "custom_components" / OLD, cc, ignore=shutil.ignore_patterns("__pycache__"))
 
-    sub(cc / "const.py", [('DOMAIN = "quint"', 'DOMAIN = "intellect"'), ('PANEL_PATH = "quint"', 'PANEL_PATH = "intellect"'), ('STATIC_URL = "/quint_static"', 'STATIC_URL = "/intellect_static"')])
+    sub(cc / "const.py", [('DOMAIN = "quint"', 'DOMAIN = "intellect"'), ('STATIC_URL = "/quint_static"', 'STATIC_URL = "/intellect_static"')])
     sub(cc / "__init__.py", [("/api/quint/", "/api/intellect/"), ('"api:quint:', '"api:intellect:'), ("quint.thermostat_set", "intellect.thermostat_set"), ('(domain quint)', '(domain intellect)')])
-    sub(cc / "push.py", [('PANEL_URL = "/quint"', 'PANEL_URL = "/intellect"')])
-    sub(cc / "neon3d" / "const.py", [('URL_BASE = "/quint_static/neon3d"', 'URL_BASE = "/intellect_static/neon3d"'), ('PANEL_URL_PATH = "quint"', 'PANEL_URL_PATH = "intellect"')])
+    sub(cc / "neon3d" / "const.py", [('URL_BASE = "/quint_static/neon3d"', 'URL_BASE = "/intellect_static/neon3d"')])
     man = json.loads((cc / "manifest.json").read_text())
     man["domain"] = NEW
     man["name"] = "Intellect"
@@ -54,8 +54,7 @@ def main(out: Path) -> None:
     (out / "hacs.json").write_text(json.dumps(hac, indent=2) + "\n")
     sub(cc / "frontend" / "quint-panel.js", [(r'(callApi\(\s*"[A-Z]+",\s*)"quint/', r'\1"intellect/')], regex=True)
     sub(cc / "frontend" / "quint-panel.js", [("window.quintBack = this._qb;", "window.quintBack = this._qb; window.intellectBack = this._qb;")])
-    sub(cc / "frontend" / "quint-guard.js", [('const PATH = "/quint";', 'const PATH = "/intellect";'), ('callApi("GET", "quint/config")', 'callApi("GET", "intellect/config")')])
-    sub(out / "ANDROID_APP.md", [("/quint", "/intellect")]) if (out / "ANDROID_APP.md").exists() else None
+    sub(cc / "frontend" / "quint-guard.js", [('callApi("GET", "quint/config")', 'callApi("GET", "intellect/config")')])
     note = ("> **Intellect package.** This is the same dashboard as Quint with the name `intellect` (folder `custom_components/intellect`, panel `/intellect`). "
             "It keeps the settings files of Quint, so an install of Quint can switch: remove the Quint integration, install this one, add **Intellect** in Settings, Devices & services. "
             "Do not run both at the same time. `window.quintBack()` still works in apps of your own; `window.intellectBack()` does the same.\n\n")

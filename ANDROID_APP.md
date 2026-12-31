@@ -1,6 +1,6 @@
 # Quint in your own Android app (WebView)
 
-If you build an app that opens your Quint page (`https://your-ha/quint`), most problems come from WebView settings.
+If you build an app that opens your Intellect page (`https://your-ha/intellect`), most problems come from WebView settings.
 Open Quint > Settings > Notifications > **This device** to see which one is missing.
 
 ## Settings that Quint needs
@@ -30,7 +30,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { request.grant(request.resources) }
             }
         }
-        web.loadUrl("https://your-ha/quint")
+        web.loadUrl("https://your-ha/intellect")
     }
 }
 ```

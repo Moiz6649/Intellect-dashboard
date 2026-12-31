@@ -6,8 +6,10 @@
 (() => {
   if (window.__quintGuard) return;
   window.__quintGuard = true;
-  const PATH = "/quint";
-  const inQuint = () => location.pathname === PATH || location.pathname.startsWith(PATH + "/");
+  const PATH = "/intellect";
+  const OLD = "/quint";   /* the old address: a hidden page there sends the browser on to /intellect */
+  const at = (p) => location.pathname === p || location.pathname.startsWith(p + "/");
+  const inQuint = () => at(PATH) || at(OLD);
   const ha = () => document.querySelector("home-assistant");
   const go = () => {
     history.replaceState(null, "", PATH);

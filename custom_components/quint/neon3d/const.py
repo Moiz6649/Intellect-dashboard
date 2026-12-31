@@ -35,7 +35,7 @@ URL_BASE = "/quint_static/neon3d"
 # the upstream version of the bundled frontend (the frontend compares it with what the backend reports)
 NEON_VERSION = "2.0.6"
 MAIN_BUNDLE = "neonplan3d.js"
-PANEL_URL_PATH = "quint"
+PANEL_URL_PATH = "intellect"
 PANEL_COMPONENT = "neonplan3d-panel"
 PANEL_ICON = "mdi:floor-plan"
 PANEL_TITLE = "Quint"

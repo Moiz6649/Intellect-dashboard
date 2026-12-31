@@ -36,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 
 TICK = timedelta(seconds=30)
 LOG_MAX = 30
-PANEL_URL = "/quint"
+PANEL_URL = "/intellect"
 
 
 class QuintPush:

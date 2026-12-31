@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, PANEL_PATH, STATIC_URL, STORE, VERSION
+from .const import DOMAIN, OLD_PANEL_PATH, PANEL_PATH, STATIC_URL, STORE, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 from .neon import async_setup_neon, async_unload_neon
@@ -719,6 +719,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=False,
         config={"title": title, "neon": neon},
     )
+    if OLD_PANEL_PATH != PANEL_PATH:
+        # the old address, without a sidebar entry: it only sends the browser on to the new one
+        await panel_custom.async_register_panel(
+            hass,
+            webcomponent_name="quint-go",
+            frontend_url_path=OLD_PANEL_PATH,
+            module_url=f"{STATIC_URL}/quint-go.js?v={VERSION}.{stamp}",
+            require_admin=False,
+            config={"to": "/" + PANEL_PATH},
+        )
+        data["old_panel"] = True
     return True
 
 
@@ -726,6 +737,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if hass.data.get("_quint_family") == DOMAIN:
         hass.data.pop("_quint_family", None)
     frontend.async_remove_panel(hass, PANEL_PATH)
+    if hass.data.get(DOMAIN, {}).pop("old_panel", None):
+        frontend.async_remove_panel(hass, OLD_PANEL_PATH)
     await async_unload_neon(hass, entry)
     updater = hass.data.get(DOMAIN, {}).get("updater")
     if updater:

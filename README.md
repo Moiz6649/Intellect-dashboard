@@ -95,10 +95,10 @@ Set-up: add the Model Context Protocol Server integration once (Settings, Device
 
 ## Name
 
-The integration now shows as **Intellect** in Home Assistant (Settings, Devices & services; the sidebar entry keeps the title you chose when you added it, the default for new installs is "Intellect"), and as **Intellect Dashboard** in HACS. The internal name (domain) stays `quint`, so nothing has to be re-added and the dashboard stays at `/quint`. Source: https://github.com/Moiz6649/Intellect-dashboard
+The integration now shows as **Intellect** in Home Assistant (Settings, Devices & services; the sidebar entry keeps the title you chose when you added it, the default for new installs is "Intellect"), and as **Intellect Dashboard** in HACS. The internal name (domain) stays `quint`, so nothing has to be re-added. Since 1.138.0 the dashboard opens at `/intellect`; the old address `/quint` is still there without a sidebar entry and sends the browser on to `/intellect` (with anything after it), so bookmarks, kiosk screens, apps and a default dashboard set to Quint keep working. Source: https://github.com/Moiz6649/Intellect-dashboard
 
 ## Two packages, one source: Quint and Intellect
 
-`tools/build_intellect.py <folder>` builds the **Intellect** package from this source: the same code with the folder and domain `intellect`, the panel at `/intellect`, the API at `/api/intellect/...` and the name "Intellect". It keeps the settings files (`.storage/quint.*`) and the browser storage keys, so an install of Quint can switch: remove the Quint integration, install Intellect, add **Intellect** in Settings, Devices & services. Quint and Intellect cannot run together (the second one refuses to start and writes why into the log). `window.quintBack()` keeps working, `window.intellectBack()` does the same.
+`tools/build_intellect.py <folder>` builds the **Intellect** package from this source: the same code with the folder and domain `intellect`, the panel at `/intellect` (as in Quint), the API at `/api/intellect/...` and the name "Intellect". It keeps the settings files (`.storage/quint.*`) and the browser storage keys, so an install of Quint can switch: remove the Quint integration, install Intellect, add **Intellect** in Settings, Devices & services. Quint and Intellect cannot run together (the second one refuses to start and writes why into the log). `window.quintBack()` keeps working, `window.intellectBack()` does the same.
 
 The update entity of HACS is now also found when its name says Intellect.
