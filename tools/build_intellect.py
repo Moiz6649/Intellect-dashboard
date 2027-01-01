@@ -58,7 +58,6 @@ def main(out: Path) -> None:
     note = ("> **Intellect package.** This is the same dashboard as Quint with the name `intellect` (folder `custom_components/intellect`, panel `/intellect`). "
             "It keeps the settings files of Quint, so an install of Quint can switch: remove the Quint integration, install this one, add **Intellect** in Settings, Devices & services. "
             "Do not run both at the same time. `window.quintBack()` still works in apps of your own; `window.intellectBack()` does the same.\n\n")
-    (out / "README.md").write_text(note + (out / "README.md").read_text())
 
     # nothing of the old names may be left where Home Assistant or the browser sees them
     bad = []
