@@ -153,7 +153,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.142.0";
+const VER = "1.141.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -935,7 +935,6 @@ nav button.t.act .si{color:var(--c,#12151c);animation:pop .55s cubic-bezier(.3,1
 .svp.off{display:grid;place-items:center;color:#8d9ab8;font-size:13px;letter-spacing:3px;text-transform:uppercase;background:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 8px,transparent 8px 16px)}
 .svf{display:flex;flex-direction:column;gap:3px;padding:0 4px}.svf b{font-size:14px}.svf small{font-size:12px;color:var(--mu)}
 .svf .sbtn{margin-top:6px;align-self:flex-start}
-.pldot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:#8d9ab8}.pldot.ok{background:#4cd98a}.pldot.w{background:#f2b856}.pldot.b{background:#ef5b5b}
 .amc{display:inline-flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);font-size:13px;color:#dfe5f1}
 .amc i{width:7px;height:7px;border-radius:50%;background:var(--ok)}.amc.warn{border-color:rgba(240,179,90,.5);background:rgba(240,179,90,.12);color:#ffd9a0}.amc.warn i{background:var(--warn)}.amc.bad{border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.12);color:#ffc2c2}.amc.bad i{background:var(--bad)}
 .amo.c .clk2.big{color:rgba(238,241,246,.34);font-size:clamp(64px,10vw,130px)}.amo.c .ad3{margin-top:12px;font-size:12px;letter-spacing:5px;color:rgba(238,241,246,.2)}
@@ -1867,7 +1866,7 @@ class QuintDashboard extends HTMLElement {
   }
   _time() { return this._clock(); }
   connectedCallback() {
-    this._applyBg(); this._layout(); this._hInit(); this._pInit();
+    this._applyBg(); this._layout(); this._hInit();
     if (typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => this._layout()); this._ro.observe(this); }
     this._wrs = () => this._layout(); window.addEventListener("resize", this._wrs);
     this._qb = () => this._backJs(); window.quintBack = this._qb;
@@ -1890,7 +1889,7 @@ class QuintDashboard extends HTMLElement {
     this._auf = () => { this._audioUnlock(); this._camSndGesture(); if (this._voWakeOn() && !this._voWk) this._voWakeTick(true); this._voPrime(); };
     this._iv7 = setInterval(() => { if (this._cam && Date.now() < (this._camFast || 0)) { try { this._camSndApply(); } catch (e) {} } }, 300);
     ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => window.addEventListener(ev, this._auf, { passive: true, capture: true }));
-    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); this._hbTick(); }, 1000);
+    this._iv6 = setInterval(() => { this._ambTick(); this._keepAwake(); this._ntfTick(); if (!this._tileBlk) this._tileSndApply(); this._camSndTick(); this._h3dBarTick(); this._fxSync(); this._h3dBackTick(); this._kxTick(); }, 1000);
     this._ivV = setInterval(() => { try { this._voWakeTick(); } catch (e) {} try { this._voTimerTick(); } catch (e) {} try { this._voOrbTick(); } catch (e) {} }, 500);   /* the voice assistant has its own clock: a fault in another tick can never stop the listener */
     this._iv = setInterval(() => { const r = this.shadowRoot; this._tickClock(); const m = r.querySelector(".tm"); if (m) m.textContent = this._time(); }, 1000);
   }
@@ -2025,7 +2024,6 @@ class QuintDashboard extends HTMLElement {
     const c = this._c;
     if (a === "icsel") { this._icSel = +v; return this._draw(true); }
     if (a === "rdsel") { this._rd = v; return this._draw(true); }
-    if (a === "pl") return this._plAct(v);
     if (a === "pushtest") {
       this._toast("Sending…");
       Promise.resolve(this._h.callApi("POST", "quint/config", c)).then(() => this._h.callApi("POST", "quint/push", {})).then((r) => this._toast(r && r.sent ? "Sent to " + r.sent + " phone" + (r.sent > 1 ? "s" : "") + (r.missing && r.missing.length ? " (not found: " + r.missing.join(", ") + ")" : "") : "No phone could be reached. Check that the Home Assistant app is signed in")).catch((e) => this._toast("Could not send: " + this._err(e, "error")));
@@ -2801,86 +2799,6 @@ class QuintDashboard extends HTMLElement {
         const ae = this.shadowRoot.activeElement; if (!(ae && ["INPUT", "SELECT"].includes(ae.tagName))) { this._last = null; this._draw(true); }
       }
     } catch (e) {} finally { this._kxBusy = false; }
-  }
-  /* ---------- wall panel: this device reports to Home Assistant, the admin controls the panels ---------- */
-  /* A device is a wall panel once it has a panel name (Settings, General, This device, or the address /intellect?panel=Kitchen). Phones never report. */
-  _pname() { try { return localStorage.getItem("quint_pname") || ""; } catch (e) { return ""; } }
-  _pid() {
-    let v = ""; try { v = localStorage.getItem("quint_pid") || ""; if (!v) { v = "p" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); localStorage.setItem("quint_pid", v); } } catch (e) { v = "p-nostore"; }
-    return v;
-  }
-  /* which app shows Intellect: our own app (its address carries app=quinteca, or its user agent says so) or the Home Assistant Companion app */
-  _papp() {
-    const ua = navigator.userAgent || "";
-    if (/QuintecaHome/.test(ua) || window.QuintecaApp) return "quinteca";
-    let a = ""; try { a = localStorage.getItem("quint_papp") || ""; } catch (e) {}
-    if (a === "quinteca") return "quinteca";
-    if (/Home ?Assistant\//.test(ua)) return "companion";
-    return a === "companion" ? "companion" : "";
-  }
-  _pInit() {
-    try {
-      const u = new URLSearchParams(location.search), n = (u.get("panel") || "").replace(/[\u0000-\u001f<>"']/g, "").trim().slice(0, 40);
-      if (n) localStorage.setItem("quint_pname", n);
-      if (u.get("pid")) localStorage.setItem("quint_pid", u.get("pid").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40));
-      if (["quinteca", "companion"].includes(u.get("app"))) localStorage.setItem("quint_papp", u.get("app"));
-    } catch (e) {}
-    if (!this._perrs) { this._perrs = []; this._pon = () => { this._perrs.push(Date.now()); }; window.addEventListener("error", this._pon); window.addEventListener("unhandledrejection", this._pon); }
-    this._hbT0 = Date.now() + 5000 - 55e3;   /* the first report goes out 5 seconds after the page opened */
-  }
-  _hbTick() {
-    if (!this._pname() || !this._h || !this._h.callApi || this._hbBusy) return;
-    if (Date.now() - (this._hbT0 || 0) >= 55e3) this._hb();
-  }
-  async _hb() {
-    const name = this._pname(); if (!name || !this._h || !this._h.callApi) return;
-    this._hbT0 = Date.now(); this._hbBusy = true;
-    this._perrs = (this._perrs || []).filter((t) => Date.now() - t < 300e3);
-    const body = { pid: this._pid(), name, app: this._papp(), src: "page", ver: VER, page: this._v.p || "", vis: !document.hidden, ss: false, err: this._perrs.length, ua: navigator.userAgent };
-    try { if (navigator.getBattery) { const b = await navigator.getBattery(); body.battery = Math.round(b.level * 100); body.charging = !!b.charging; } } catch (e) {}
-    try {
-      const r = await this._h.callApi("POST", "quint/heartbeat", body);
-      this._hbRes = { ok: !!(r && r.ok), at: Date.now(), msg: r && r.ok ? "" : (r && r.error) || "Home Assistant did not accept the report" };
-      if (r && r.ok && r.name && r.name !== name) { try { localStorage.setItem("quint_pname", r.name); } catch (e) {} }
-      if (r && r.cmd === "reload") location.reload();
-    } catch (e) { this._hbRes = { ok: false, at: Date.now(), msg: (e && (e.body && e.body.message || e.message || e.error || e.status_code)) || "could not reach Home Assistant" }; }
-    this._hbBusy = false;
-    if (this._v.p === "settings" && this._v.tab === "general") this._draw(true);
-  }
-  async _plLoad(action) {
-    try { this._pl = action ? await this._h.callApi("POST", "quint/panels", action) : await this._h.callApi("GET", "quint/panels"); if (this._pl && this._pl.ok === false && this._pl.error) this._toast(this._pl.error); }
-    catch (e) { this._pl = { error: "Update Intellect and restart Home Assistant to use wall panels." }; }
-    this._plAt = Date.now();
-    const R = this.shadowRoot, ae = R && R.activeElement;
-    if (!(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && this._v.tab === "panels")) this._draw(true);
-  }
-  /* a button of the Wall panels page: "cmd:<id>:<command>", "link:<id>", "forget:<id>", "report:", "refresh:", "save:", "clear:" */
-  _plAct(v) {
-    const [k, id, cmd] = String(v).split(":");
-    if (k === "save") { const R = this.shadowRoot, site = (R.querySelector("[data-pls]") || {}).value || "", key = (R.querySelector("[data-plk]") || {}).value || ""; return this._plLoad({ action: "portal", site, key }).then(() => { const k = this.shadowRoot.querySelector("[data-plk]"); if (k) k.value = ""; this._toast("Saved"); }); }
-    if (k === "clear") return this._plLoad({ action: "portal", site: "", clear: true });
-    if (k === "report") return this._plLoad({ action: "report" }).then(() => this._toast("Sent"));
-    if (k === "refresh") return this._plLoad();
-    if (k === "forget") { if (this._plSure !== id) { this._plSure = id; this._toast("Press Forget again to remove this panel"); setTimeout(() => { if (this._plSure === id) this._plSure = ""; }, 4000); return; } this._plSure = ""; return this._plLoad({ action: "forget", id }); }
-    if (k === "cmd") {
-      const args = cmd === "brightness" ? { level: +((this.shadowRoot.querySelector(`[data-plb="${id}"]`) || {}).value || 100) } : {};
-      this._plMsg = { ...(this._plMsg || {}), [id]: "Sending…" }; this._draw(true);
-      return this._plLoad({ action: "cmd", id, cmd, args }).then(() => { const r = this._pl || {}; this._plMsg = { ...(this._plMsg || {}), [id]: r.ok === false ? "Not sent: " + (r.error || "") : "Sent" }; this._plPoll(); });
-    }
-  }
-  /* after a button, look every 3 seconds whether the panel answered (for at most 70 seconds) */
-  _plPoll() {
-    clearTimeout(this._plPT); this._plPollN = (this._plPollN || 0) + 1; const n = this._plPollN;
-    const pend = ((this._pl && this._pl.panels) || []).some((p) => p.lc && p.lc.state === "sent");
-    if (!pend || this._v.tab !== "panels" || n > 24) { this._plPollN = 0; return; }
-    this._plPT = setTimeout(() => { if (this._v.p === "settings" && this._v.tab === "panels") this._plLoad().then(() => this._plPoll()); else this._plPollN = 0; }, 3000);
-  }
-  _plStatus(p) {
-    const lc = p.lc || {}, m = (this._plMsg || {})[p.id] || "";
-    if (!lc.cmd) return m;
-    const L = { wake: "Wake", show: "Show Intellect", reload: "Reload", restart: "Restart app", brightness: "Brightness", apply: "Wall settings" }[lc.cmd] || lc.cmd;
-    const st = { sent: "Sent, waiting for the panel…", answered: "Panel answered", noanswer: "No answer after 60 seconds", noconfirm: "Sent (this app does not confirm it)", failed: "Not sent: " + (lc.err || "") }[lc.state] || "";
-    return st ? `${L}${lc.auto ? " (automatic)" : ""}: ${st}` : m;
   }
   _kxTick() { if (!this._ktList().length && !this._kdList().length) return; if (document.hidden) return; const n = Date.now(); if (n - (this._kxt || 0) > 900) { this._kxt = n; this._kxPoll(); } }
   _ktCard(t) {
@@ -3970,9 +3888,6 @@ class QuintDashboard extends HTMLElement {
     if (d.sel) { const [dom, srv, key] = d.sel.split("|"); this._cs(dom, srv, { entity_id: d.e, [key]: t.value }); }
     if (adm && d.dd && this._dlg) { this._dlg[d.dd] = t.value; if (d.dd === "dom") this.shadowRoot.getElementById("cc-list").innerHTML = this._opts(t.value); if (d.dd === "secpre") { const nm = this.shadowRoot.getElementById("cc-name"), pr = this._secPresets().find((x) => x[0] === t.value); this._dlg.nm = nm ? nm.value : ""; this._dlg.secp = pr ? { ...pr[2] } : null; this._draw(true); } else if (d.dd === "mode" || d.dd === "tap" || d.dd === "place") this._draw(true); }
     if (adm && d.uname !== undefined) { this._c.name = t.value; this._save(); this._draw(true); }
-    if (d.pname !== undefined) { const n = t.value.replace(/[\u0000-\u001f<>"']/g, "").trim().slice(0, 40); try { if (n) localStorage.setItem("quint_pname", n); else localStorage.removeItem("quint_pname"); } catch (e) {} this._hbT0 = 0; this._hbRes = null; if (n) this._hb(); this._draw(true); return; }
-    if (adm && d.pll !== undefined) { this._plLoad({ action: "link", id: d.pll, notify: t.value }); return; }
-    if (adm && d.plr !== undefined) { this._plLoad({ action: "rename", id: d.plr, name: t.value }); return; }
   }
 
   /* ---------- cards ---------- */
@@ -7270,7 +7185,7 @@ class QuintDashboard extends HTMLElement {
     const sec = (t, note, rows) => `<div class="ssec"><div class="shd"><span>${t}</span>${note ? `<small>${note}</small>` : ""}</div>${rows}</div>`;
     const tg = (on, a) => `<button class="sw ${on ? "on" : ""}" ${a}></button>`;
     const up = (a, v, off) => `<button class="ib2" data-s="${a}|${v}" ${off ? "disabled" : ""}>${a.endsWith("up") ? "▲" : "▼"}</button>`;
-    const tabs = !this._admin() ? [...(this._mgr() ? [["users", "Users", "add users, limit services and rooms"], ["updates", "Updates", "automatic updates and restart"]] : []), ["scenes", "Scenes", "add your own scenes"], ...(this._schedOk() ? [["sched", "Schedules", "run devices at set times"]] : []), ["ntf", "Notifications", "choose which alerts you see"], ...(this._look() ? [["rphoto", "Room photos", "pick a photo per room"], ["bg", "Background", "change it on this device"]] : [])] : [["general", "General", "title, background, layout"], ["ntf", "Notifications", "alerts for everyone"], ["pages", "Pages", "services, order, titles"], ["rooms", "Rooms", "floors, order and names"], ["rphoto", "Room photos", "background of each room"], ["devices", "Devices", "a card for every device, where it shows"], ["thermo", "Thermostat", "modes, presets, fan, KNX"], ["knxt", "KNX thermostat", "own thermostat from group addresses"], ["knxd", "KNX devices", "lights, shutters, sensors and more"], ["security", "Security", "alarm, locks, sensors, the security card"], ["rdev", "Room devices", "hide or show devices room by room"], ["srooms", "Service rooms", "hide unused rooms in each service"], ["home", "Home page", "clock, weather, services"], ["tiles", "Home tiles", "choose devices per tile"], ["grp", "Group control", "all lights, shades and more at once"], ["wall", "Camera wall", "many cameras on one screen"], ["intercom", "Intercoms", "cameras, door, calls"], ["autos", "Automations", "choose what users can run"], ["sched", "Schedules", "run devices at set times"], ["panels", "Wall panels", "wall screens: status, wake, alerts"], ["users", "Users", "add users, limit services and rooms"], ["access", "Access", "default page and lock users"], ["h3d", "3D house", this._h3d().show ? "shown on Home" : "hidden"], ["ai", "AI assistant", "voice commands, wake word, AI agent"], ["adv", "Advanced", "auto-return, quiet hours, user limits"], ["health", "Health", this._healthSub()], ["updates", "Updates", "automatic updates and restart"], ["scenes", "Scenes", "add and edit scenes"], ["bg", "Background", "your own on this device"], ["cards", "Cards", "custom cards you added"]];
+    const tabs = !this._admin() ? [...(this._mgr() ? [["users", "Users", "add users, limit services and rooms"], ["updates", "Updates", "automatic updates and restart"]] : []), ["scenes", "Scenes", "add your own scenes"], ...(this._schedOk() ? [["sched", "Schedules", "run devices at set times"]] : []), ["ntf", "Notifications", "choose which alerts you see"], ...(this._look() ? [["rphoto", "Room photos", "pick a photo per room"], ["bg", "Background", "change it on this device"]] : [])] : [["general", "General", "title, background, layout"], ["ntf", "Notifications", "alerts for everyone"], ["pages", "Pages", "services, order, titles"], ["rooms", "Rooms", "floors, order and names"], ["rphoto", "Room photos", "background of each room"], ["devices", "Devices", "a card for every device, where it shows"], ["thermo", "Thermostat", "modes, presets, fan, KNX"], ["knxt", "KNX thermostat", "own thermostat from group addresses"], ["knxd", "KNX devices", "lights, shutters, sensors and more"], ["security", "Security", "alarm, locks, sensors, the security card"], ["rdev", "Room devices", "hide or show devices room by room"], ["srooms", "Service rooms", "hide unused rooms in each service"], ["home", "Home page", "clock, weather, services"], ["tiles", "Home tiles", "choose devices per tile"], ["grp", "Group control", "all lights, shades and more at once"], ["wall", "Camera wall", "many cameras on one screen"], ["intercom", "Intercoms", "cameras, door, calls"], ["autos", "Automations", "choose what users can run"], ["sched", "Schedules", "run devices at set times"], ["users", "Users", "add users, limit services and rooms"], ["access", "Access", "default page and lock users"], ["h3d", "3D house", this._h3d().show ? "shown on Home" : "hidden"], ["ai", "AI assistant", "voice commands, wake word, AI agent"], ["adv", "Advanced", "auto-return, quiet hours, user limits"], ["health", "Health", this._healthSub()], ["updates", "Updates", "automatic updates and restart"], ["scenes", "Scenes", "add and edit scenes"], ["bg", "Background", "your own on this device"], ["cards", "Cards", "custom cards you added"]];
     const adm = this._admin();
     const tsSeg = (cur, attr, none) => `<div class="seg sm tsz">${Object.entries(TSIZES).map(([k, t]) => `<button class="${cur === k ? "on" : ""}" ${attr}="${attr === "data-s" ? "tsz|" : "tsd|"}${k}">${t.n}</button>`).join("")}${none ? `<button ${attr}="tsd|">Same as shared</button>` : ""}</div>`;
     const SCI = [["aurora", "Aurora", "Soft moving colours with a big clock. Shows home status and notifications"], ["night", "Starry night", "Dark sky with a moon and a dim clock. Easy on the eyes at night"], ["analog", "Classic analog", "A large analog clock with the date, home status and notifications"], ["frame", "Photo frame", "Your own saver photo slowly moving, with the time on top"], ["home", "Home overview", "The essentials at a glance: time, security, lights, temperature, music and notifications"]];
@@ -7335,8 +7250,7 @@ class QuintDashboard extends HTMLElement {
         row("Blur", "soften the background", `<input type="range" min="0" max="20" value="${+bg.blur || 0}" data-bg="blur">`)) +
       sec("This device", "saved on this device only",
         row("Screen layout", `Detected: ${this._auto || "–"} · ${this._w || 0}px wide`, `<select data-devsel="1">${[["auto", "Auto"], ["phone", "Phone"], ["tablet", "Tablet"], ["desktop", "Desktop / wall panel"]].map(([v, l]) => `<option value="${v}" ${dv === v ? "selected" : ""}>${l}</option>`).join("")}</select>`) +
-        row("Fullscreen", "hide the Home Assistant sidebar", tg(localStorage.getItem("quint_full") === "1", 'data-tog="full:0"')) +
-        row("Wall panel name", !this._pname() ? "not a wall panel: give a wall screen a name (e.g. Kitchen) so it reports to Home Assistant. Leave empty on phones" : !this._hbRes ? "reporting…" : this._hbRes.ok ? `reported to Home Assistant at ${new Date(this._hbRes.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${({ quinteca: "Quinteca app", companion: "Companion app" })[this._papp()] || "web browser"}` : `report failed: ${E(String(this._hbRes.msg))}`, `<input type="text" data-pname value="${E(this._pname())}" placeholder="Kitchen" maxlength="40">`));
+        row("Fullscreen", "hide the Home Assistant sidebar", tg(localStorage.getItem("quint_full") === "1", 'data-tog="full:0"')));
     } else if (tab === "h3d") {
       const o = this._h3d(), n = this._neon || {}, inst = this._h3dInst(), pro = this._h3dPro(), zones = this._h3dZones(), PR = { time_travel: "time_travel", camera_wall: "camera_cockpit", director: "camera_cockpit" };
       const on = (k) => (PR[k] && (o[k] === null || o[k] === undefined) ? pro.has(PR[k]) : !!o[k]);
@@ -7713,39 +7627,6 @@ class QuintDashboard extends HTMLElement {
         row("Restart Home Assistant", "restart automatically after an update has been installed (about a minute later)", tg(cfgOn("upRestart"), 'data-um="upflag|restart"')) +
         row("Reload open screens", "always on: every open Intellect screen reloads itself after the restart", '<b>On</b>')) +
       sec("How it works", "", '<div class="lbl" style="padding:6px 4px 12px">You publish the new version on GitHub (a release is created automatically when the version number changes). HACS notices it within about two hours; <b>Check now</b> asks HACS right away. Intellect then installs it, restarts Home Assistant and every open screen reloads itself. The two switches are saved right away.</div>');
-    } else if (tab === "panels") {
-      if ((!this._pl || Date.now() - (this._plAt || 0) > 30e3) && !this._plBusy) { this._plBusy = true; this._plAt = Date.now(); this._plLoad().then(() => { this._plBusy = false; }); }
-      clearTimeout(this._plT); this._plT = setTimeout(() => { if (this._v.p === "settings" && this._v.tab === "panels") this._plLoad(); }, 31e3);
-      const P = this._pl || {}, L = P.panels || [], T = P.tablets || [], po = P.portal || {};
-      const ago = (s) => s >= 999999 ? "never" : s < 90 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 172800 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`;
-      const ST = { online: ["Online", "ok"], error: ["Problem on the screen", "w"], background: ["Intellect is behind another app", "w"], offline: ["Offline", "b"] };
-      const APP = { quinteca: "Quinteca app", companion: "Home Assistant Companion app", "": "Web browser" };
-      const B = (p, cmd, label) => (p.caps || []).includes(cmd) ? `<button class="sbtn" data-s="pl|cmd:${E(p.id)}:${cmd}">${label}</button>` : "";
-      const card = (p) => {
-        const [st, cl] = ST[p.status] || [p.status, ""];
-        const info = [`last seen ${ago(p.ago)}`, p.ver && "Intellect " + p.ver, p.battery != null && `battery ${p.battery}%${p.charging === true ? " (charging)" : p.charging === false ? " (not charging)" : ""}`, p.heals && `${p.heals} self-heal${p.heals === 1 ? "" : "s"} this outage`, p.frozen && "the page is frozen", p.ss && "screensaver on"].filter(Boolean).join(" · ");
-        const sel = p.app === "companion" ? row("Companion app", "the tablet's Home Assistant app on this panel; Home Assistant sends it the commands", `<select data-pll="${E(p.id)}"><option value="">Not linked</option>${T.map((t) => `<option value="${E(t)}" ${t === p.notify ? "selected" : ""}>${E(t.replace(/^mobile_app_/, "").replace(/_/g, " "))}</option>`).join("")}</select>`) : "";
-        const btns = [B(p, "wake", "Wake"), B(p, "show", "Show Intellect"), B(p, "reload", "Reload"), B(p, "restart", "Restart app"), B(p, "apply", "Apply wall settings")].join("");
-        const br = (p.caps || []).includes("brightness") ? row("Brightness", "screen brightness of the panel", `<div style="display:flex;gap:8px;align-items:center"><input type="range" min="0" max="100" value="100" data-plb="${E(p.id)}"><button class="sbtn" data-s="pl|cmd:${E(p.id)}:brightness">Set</button></div>`) : "";
-        const msg = this._plStatus(p);
-        return sec(`<span class="pldot ${cl}"></span>${E(p.name)}`, `${st} · ${E(APP[p.app] || APP[""])}`,
-          `<div class="lbl" style="padding:2px 4px 8px">${E(info)}</div>` + (p.why && p.status !== "online" ? `<div class="lbl" style="padding:0 4px 8px;color:#f2b856">Cannot be woken: ${E(p.why)}</div>` : "") +
-          sel + (btns ? row("Control", "wake the screen and bring Intellect to the front, or reload the page", `<div style="display:flex;gap:8px;flex-wrap:wrap">${btns}</div>`) : "") + br +
-          (msg ? `<div class="lbl" style="padding:4px 4px 8px">${E(msg)}</div>` : "") +
-          row("Name", "also the name of the Home Assistant device", `<input type="text" data-plr="${E(p.id)}" value="${E(p.name)}" maxlength="40">`) +
-          row("Forget", "remove this panel and its Home Assistant device", `<button class="sbtn" data-s="pl|forget:${E(p.id)}">${this._plSure === p.id ? "Press again to remove" : "Forget"}</button>`));
-      };
-      const guide = (h, l) => `<div class="lbl" style="padding:6px 4px 4px"><b>${h}</b></div><div class="lbl" style="padding:0 4px 12px;line-height:1.6">${l.map((x, i) => `${i + 1}. ${x}`).join("<br>")}</div>`;
-      body = (P.error ? sec("Wall panels", "", `<div class="lbl" style="padding:6px 4px 12px">${E(P.error)}</div>`) : "") +
-        (!this._pl ? sec("Wall panels", "loading…", "") : !L.length ? sec("Wall panels", "none yet", '<div class="lbl" style="padding:6px 4px 12px">A wall screen shows up here once it has a <b>panel name</b>. Give it one in Settings, General, This device, or open Intellect on it with <b>/intellect?panel=Kitchen</b>. Phones should have no panel name. It appears here within a minute. Every panel also becomes a Home Assistant device with a connectivity sensor, battery and last seen.</div>') : L.map(card).join("")) +
-        sec("Quinteca alerts", po.status ? `portal: ${E(po.status)}${po.last != null ? " · sent " + ago(po.last) : ""}` : "send panel health to the Quinteca portal",
-          row("Site code", "the client code, e.g. 222DAVI", `<input type="text" data-pls value="${E(po.site || "")}" placeholder="222DAVI" autocomplete="off">`) +
-          row("Portal key", po.key ? "a key is saved; paste a new one to replace it" : "from the portal: Infrastructure, client, Wall panels, Create key", `<input type="password" data-plk value="" placeholder="${po.key ? "•••••• (saved)" : "paste the key"}" autocomplete="new-password">`) +
-          `<div class="btns"><button class="pri" data-s="pl|save:">Save</button><button data-s="pl|report:">Send now</button><button data-s="pl|refresh:">Refresh</button>${po.key ? '<button data-s="pl|clear:">Remove key</button>' : ""}</div>`) +
-        sec("Set up a panel", "once per wall screen",
-          guide("Quinteca app", ["Install the Quinteca app and sign in with a normal (non-admin) Home Assistant user.", "Open Intellect in it. The app opens <b>/intellect?panel=Kitchen&amp;app=quinteca</b> so the screen gets its name.", "Allow the app to run in the background and to show over other apps; the app asks for it."]) +
-          guide("Home Assistant Companion app", ["Sign in with a normal (non-admin) user. Settings, Companion app, Servers: <b>Persistent connection: Always</b> (the Minimal version has only this way, and it is always on).", "Android Settings, Apps, Home Assistant: battery <b>Unrestricted</b>, and allow <b>Display over other apps</b>.", "Make the screen stay on: Android Settings, Display, and press <b>Apply wall settings</b> here once the tablet is linked.", "Open <b>/intellect?panel=Kitchen</b> in the app (or set the panel name in Settings, General, This device), then choose the tablet under <b>Companion app</b> above.", "Samsung tablets: Settings, Lock screen, Screen lock type, None; Battery, Background usage limits, Never sleeping apps, add Home Assistant. In the app, Manage sensors: turn on Battery level and Battery state."]) +
-          '<div class="lbl" style="padding:0 4px 12px">The Companion app has no command to restart itself; that button only exists for the Quinteca app. An iPad cannot be woken remotely: set Auto-Lock to Never and keep it on power.</div>');
     } else if (tab === "access") {
       this._loadUsers();
       const U = this._normUsers(), sel = new Set(c.lockUsers || []);
