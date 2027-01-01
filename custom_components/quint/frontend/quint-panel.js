@@ -153,7 +153,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.140.0";
+const VER = "1.141.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -7636,7 +7636,7 @@ class QuintDashboard extends HTMLElement {
       sec("Who is locked", sel.size ? `${sel.size} chosen user${sel.size === 1 ? "" : "s"}` : "all normal users",
         (U.length ? U.map((x) => row(E(x.name), sel.size ? "" : "locked, because no one is chosen", tg(sel.has(x.id), `data-s="lockuser|${E(x.id)}"`))).join("") : `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "No normal users found."}</div>`) +
         '<div class="lbl" style="padding:8px 4px 4px">Switch on specific users to lock only them. With none switched on, every normal user is locked.</div>') +
-      sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">This hides and redirects the screens of Home Assistant for these users. It is not a security wall: for real limits keep their accounts non-admin. Pressing Close or Save here does not change what you (an admin) see.</div>');
+      (this._admin() ? sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">This hides and redirects the screens of Home Assistant for these users. It is not a security wall: for real limits keep their accounts non-admin. Pressing Close or Save here does not change what you (an admin) see.</div>') : "");
     } else if (tab === "users") {
       this._loadUsers();
       const isA = this._admin(), U = (this._ua || []).filter((x) => isA || !x.is_admin), P = c.perms || {}, me = this._h.user && this._h.user.id, busy = !!this._ubusy, mg = c.manager || "";
@@ -7671,7 +7671,7 @@ class QuintDashboard extends HTMLElement {
         row("Login name", "letters and numbers", '<input type="text" data-nu="user" placeholder="anna" autocomplete="off" autocapitalize="none">') +
         row("Password", "at least 8 characters", '<input type="password" data-nu="pass" autocomplete="new-password">') +
         `<div class="btns"><button class="pri" ${um("unew", "")} ${busy ? "disabled" : ""}>${busy ? "Adding…" : "＋ Add user"}</button></div>`) +
-      sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">New users start with the same access as the person who adds them. Limits hide services, rooms and single devices inside Intellect. It is not a security wall: a user could still open Home Assistant itself, so also switch on <b>Lock to Intellect</b> in the Access tab (admin). Limits apply to normal users only.</div>');
+      (this._admin() ? sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">New users start with the same access as the person who adds them. Limits hide services, rooms and single devices inside Intellect. It is not a security wall: a user could still open Home Assistant itself, so also switch on <b>Lock to Intellect</b> in the Access tab (admin). Limits apply to normal users only.</div>') : "");
     } else if (tab === "autos") {
       const all = Object.keys(this._h.states).filter((i) => /^(automation|script)\./.test(i)).sort((a, b) => this._nm(a).localeCompare(this._nm(b))).slice(0, 300), sel = new Set(c.autos || []);
       body = sec("Automations", `choose the automations and scripts that appear on the home page and in the Automations tab (${sel.size} chosen). Users can switch an automation on or off and run it with ▶`,
