@@ -1,4 +1,4 @@
-"""Sensor platform of Quint: the room sensors of the embedded NeonPlan 3D locating feature."""
+"""Sensor platform of Intellect: the room sensors of the embedded NeonPlan 3D locating feature."""
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry

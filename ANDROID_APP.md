@@ -1,9 +1,9 @@
-# Quint in your own Android app (WebView)
+# Intellect in your own Android app (WebView)
 
 If you build an app that opens your Intellect page (`https://your-ha/intellect`), most problems come from WebView settings.
-Open Quint > Settings > Notifications > **This device** to see which one is missing.
+Open Intellect > Settings > Notifications > **This device** to see which one is missing.
 
-## Settings that Quint needs
+## Settings that Intellect needs
 
 ```kotlin
 class MainActivity : AppCompatActivity() {
@@ -14,7 +14,7 @@ class MainActivity : AppCompatActivity() {
 
         with(web.settings) {
             javaScriptEnabled = true
-            domStorageEnabled = true                    // Quint keeps this device's choices here
+            domStorageEnabled = true                    // Intellect keeps this device's choices here
             mediaPlaybackRequiresUserGesture = false    // camera sound and the chime
             useWideViewPort = false                     // otherwise the page looks zoomed out
             loadWithOverviewMode = false
@@ -51,14 +51,14 @@ Ask for `RECORD_AUDIO` at run time before Talk is used. In the activity, use
 - Put the WebView in a layout with `match_parent` for width and height (not `wrap_content`).
 - Do not put the WebView inside a ScrollView.
 - Sign in to Home Assistant once in the same WebView (cookies and storage stay).
-- Quint repairs a zoomed-out page and a page with no height by itself, but the settings above are the real cure.
+- Intellect repairs a zoomed-out page and a page with no height by itself, but the settings above are the real cure.
 
 ## The back key closes the app
 
-The back key goes up one level: a popup closes first, then a page goes to the page above it (room page, room list, Home), and on Home a second press leaves. Quint gives every open window its own history step, so an app that does the usual `if (web.canGoBack()) web.goBack() else finish()` already closes one window per press. An app with no back handling at all closes at once: the page cannot catch the key, so add one of the two options below.
+The back key goes up one level: a popup closes first, then a page goes to the page above it (room page, room list, Home), and on Home a second press leaves. Intellect gives every open window its own history step, so an app that does the usual `if (web.canGoBack()) web.goBack() else finish()` already closes one window per press. An app with no back handling at all closes at once: the page cannot catch the key, so add one of the two options below.
 
-An app of your own closes when the back key is not given to the page. Let Quint go one step back first
-(close the camera or intercom, go to the page before), and close the app only when Quint says it is at its start:
+An app of your own closes when the back key is not given to the page. Let Intellect go one step back first
+(close the camera or intercom, go to the page before), and close the app only when Intellect says it is at its start:
 
 ```kotlin
 onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -67,7 +67,7 @@ onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             "(function(){try{return window.quintBack ? window.quintBack() : false}catch(e){return false}})()"
         ) { result ->
             if (result != "true") {
-                // Quint is at its start: close the app (press twice if you like)
+                // Intellect is at its start: close the app (press twice if you like)
                 isEnabled = false
                 onBackPressedDispatcher.onBackPressed()
             }

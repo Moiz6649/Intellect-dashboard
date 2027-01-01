@@ -3,8 +3,8 @@
 A schedule is {id, name, on, time "HH:MM", days [0..6] (0 = Monday, empty = every day), once, items [...], by}
 An item is {t: "e" | "kd" | "kt", id, a: action, v: value}
   e   a Home Assistant entity: on, off, open, close, pos (v 0..100), bright (v 1..100), temp (v), heat, cool, auto, run
-  kd  a KNX device of Quint: on, off, dim (v 0..100), open, close, press
-  kt  a KNX thermostat of Quint: on, off, sp (v)
+  kd  a KNX device of Intellect: on, off, dim (v 0..100), open, close, press
+  kt  a KNX thermostat of Intellect: on, off, sp (v)
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
-"""Quint alerts on the phone: sends the dashboard's alerts to the Home Assistant mobile app (notify.mobile_app_*).
+"""Intellect alerts on the phone: sends the dashboard's alerts to the Home Assistant mobile app (notify.mobile_app_*).
 
-The panel raises these alerts itself while a Quint page is open; this watcher does it on the server, so the phone is
+The panel raises these alerts itself while an Intellect page is open; this watcher does it on the server, so the phone is
 told even when nobody has the dashboard open. What counts as an alert is in push_rules.py.
 """
 from __future__ import annotations
@@ -185,7 +185,7 @@ class QuintPush:
         # Android keeps the sound settings of a channel from the first time it was made, so the channels have their own names
         data: dict[str, Any] = {
             "tag": key, "group": "quint", "url": PANEL_URL, "clickAction": PANEL_URL, "ttl": 0, "priority": "high", "importance": "high",
-            "channel": "Quint alarm" if alert.get("crit") else "Quint doorbell" if alert.get("ring") else "Quint alerts",
+            "channel": "Intellect alarm" if alert.get("crit") else "Intellect doorbell" if alert.get("ring") else "Intellect alerts",
         }
         if alert.get("ring"):
             data["vibrationPattern"] = "0, 300, 150, 300, 150, 300"
@@ -217,7 +217,7 @@ class QuintPush:
         push = self.settings()
         targets = self._targets(push)
         have = [t for t in targets if self.hass.services.has_service("notify", t)]
-        sent = await self._send({"type": "test", "title": "Quint test", "msg": "This is how Quint alerts arrive on your phone"}, force=True)
+        sent = await self._send({"type": "test", "title": "Intellect test", "msg": "This is how Intellect alerts arrive on your phone"}, force=True)
         return {"sent": sent, "targets": targets, "missing": [t for t in targets if t not in have]}
 
     async def _remember(self, alert: dict[str, Any]) -> None:

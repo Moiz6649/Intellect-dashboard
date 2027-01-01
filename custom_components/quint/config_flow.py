@@ -1,4 +1,4 @@
-"""Config flow for Quint Dashboard."""
+"""Config flow for Intellect Dashboard."""
 from __future__ import annotations
 
 import voluptuous as vol

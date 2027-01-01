@@ -1,4 +1,4 @@
-/* Quint live sky: the living background behind the 3D house.
+/* Intellect live sky: the living background behind the 3D house.
    Painted on a plain 2D canvas that sits behind the house: a sky that follows the real sun (night, sunrise, day, sunset), the sun and the
    moon crossing it, stars, distant hills and a haze at the horizon (no clouds, no birds).
    mount(canvas, state) starts it; state() is asked for { e: sun height in degrees, h: hour of the day, cover: 0..1 clouds, rain: 0..1, snow: 0..1,

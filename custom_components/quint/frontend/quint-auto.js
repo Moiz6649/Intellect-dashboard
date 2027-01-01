@@ -1,4 +1,4 @@
-/* Quint auto house: builds a tidy house plan from the floors and rooms of the dashboard.
+/* Intellect auto house: builds a tidy house plan from the floors and rooms of the dashboard.
  *
  * One plan, one result:
  *   - toBuilding(): the building of Quinteca 3D (rooms, walls, doors, windows, furniture, lamps)

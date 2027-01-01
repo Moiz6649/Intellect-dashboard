@@ -38,7 +38,7 @@ MAIN_BUNDLE = "neonplan3d.js"
 PANEL_URL_PATH = "intellect"
 PANEL_COMPONENT = "neonplan3d-panel"
 PANEL_ICON = "mdi:floor-plan"
-PANEL_TITLE = "Quint"
+PANEL_TITLE = "Intellect"
 
 SIGNAL_BUILDING_UPDATED = f"{DOMAIN}_building_updated"
 # a sentence for the open views (see voice.py) and the hass.data key of its broker

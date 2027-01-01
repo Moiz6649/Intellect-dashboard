@@ -1,4 +1,4 @@
-"""Timed automations that run on the Home Assistant server, so they work with no Quint page open."""
+"""Timed automations that run on the Home Assistant server, so they work with no Intellect page open."""
 from __future__ import annotations
 
 import logging
@@ -135,7 +135,7 @@ class QuintAutos:
             except Exception as err:  # one device must not stop the rest
                 fail += 1
                 why = str(err)[:160]
-                _LOG.warning("Quint schedule %s: %s", a.get("name"), err)
+                _LOG.warning("Intellect schedule %s: %s", a.get("name"), err)
         self._last[a["id"]] = {"at": dt_util.as_local(dt_util.utcnow()).strftime("%Y-%m-%d %H:%M"), "ok": ok, "fail": fail, "why": why}
         return self._last[a["id"]]
 

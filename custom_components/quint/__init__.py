@@ -44,7 +44,7 @@ class QuintConfigView(HomeAssistantView):
         if not isinstance(data, dict):
             return self.json_message("Bad settings", 400)
         old = await self._store.async_load() or {}
-        # the Quint admin, user limits and update switches are changed only through their own endpoints
+        # the Intellect admin, user limits and update switches are changed only through their own endpoints
         for key in ("perms", "manager", "upInstall", "upRestart"):
             if key in old:
                 data[key] = old[key]
@@ -87,7 +87,7 @@ class QuintConfigView(HomeAssistantView):
 
 
 class QuintUsersView(HomeAssistantView):
-    """People: the Quint admin (a normal user chosen in Settings) and Home Assistant admins
+    """People: the Intellect admin (a normal user chosen in Settings) and Home Assistant admins
     can list, add and remove normal users and choose which services and rooms each may use."""
 
     url = "/api/quint/users"
@@ -212,7 +212,7 @@ def _thermo_items(hass: HomeAssistant) -> list[dict]:
 
 
 async def async_thermo_set(hass: HomeAssistant, store: Store, climate: str, fn: str, value, user=None) -> dict:
-    """Set one thermostat function through the entity chosen for it in Quint (or the thermostat itself).
+    """Set one thermostat function through the entity chosen for it in Intellect (or the thermostat itself).
     A person may only change what Home Assistant allows them to control."""
     from homeassistant.auth.permissions.const import POLICY_CONTROL
     from homeassistant.exceptions import HomeAssistantError, Unauthorized
@@ -402,7 +402,7 @@ class QuintVersionView(HomeAssistantView):
 
 
 class QuintUpdateView(HomeAssistantView):
-    """Admin and Quint admin actions: check now, install now, restart now, automatic-update switches."""
+    """Admin and Intellect admin actions: check now, install now, restart now, automatic-update switches."""
 
     url = "/api/quint/update"
     name = "api:quint:update"
@@ -536,7 +536,7 @@ class QuintPushView(HomeAssistantView):
 
 
 class QuintAutoView(HomeAssistantView):
-    """Timed automations (schedules). Admins and the Quint manager can use them; an admin can allow every user.
+    """Timed automations (schedules). Admins and the Intellect manager can use them; an admin can allow every user.
     GET  /api/quint/auto   {can, items}
     POST /api/quint/auto   {op: save | del | run | on, ...}"""
 

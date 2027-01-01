@@ -1,6 +1,6 @@
 thermostat_set:
   name: Set a thermostat function
-  description: Sets one function of a thermostat through the entity chosen for it in Quint Settings (or the thermostat itself).
+  description: Sets one function of a thermostat through the entity chosen for it in Intellect Settings (or the thermostat itself).
   fields:
     entity_id:
       name: Thermostat

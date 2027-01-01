@@ -1,4 +1,4 @@
-/* Quint Dashboard – Savant-style full-page dashboard for Home Assistant (HACS plugin) */
+/* Intellect Dashboard – Savant-style full-page dashboard for Home Assistant (HACS plugin) */
 const ic = (p) => `<svg class="si" viewBox="0 0 24 24">${p}</svg>`;
 const DEVS = { n: "Devices", c: "#9aa7c7", i: ic('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>') };
 const SV = {
@@ -127,7 +127,7 @@ const SEC_BS = ["door", "window", "opening", "garage_door", "lock", "occupancy",
 const OFF = ["off", "unavailable", "unknown", "standby", "closed", "locked", "idle"];
 const KEY = "quint_cfg";
 const KD_MAX = 1000;   /* KNX devices that can be saved (the server keeps the same number) */
-const VER = "1.138.0";
+const VER = "1.139.0";
 const HOLD_MS = 1000;
 // z = how much a tile and its contents are scaled, m = how wide its column is (small sizes keep a little more room so the text still fits)
 const BELL_I = ic('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>');
@@ -417,7 +417,7 @@ function voName(x) { return String((x && x.name) || "").toLowerCase().replace(/[
 
 const CSS = `
 .vodlg{width:min(520px,100%)}.vohist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}.voq{align-self:flex-end;max-width:85%;background:rgba(255,255,255,.14);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}.voa{align-self:flex-start;max-width:90%;background:rgba(80,200,140,.16);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px}.voa.bad{background:rgba(255,120,120,.16)}.vohelp{font-size:13px;opacity:.75}.vochips{display:flex;flex-wrap:wrap;gap:6px}.vochip{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:inherit;border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}.vomic{display:flex;align-items:center;gap:14px;margin:6px 0 12px}.vobtn{width:64px;height:64px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.vobtn .si{font-size:30px;stroke-width:1.6}.vobtn.on{background:#e5484d;animation:vopulse 1.2s infinite}.vobtn:disabled{opacity:.35}.volive{font-size:14px;opacity:.85;min-width:0;overflow-wrap:anywhere}.voin{display:flex;gap:8px}.voin input{flex:1;min-width:0;font-size:16px}.voerr{font-size:12px;color:#ff9a9a;margin:0 0 8px}.voorb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:98;display:flex;align-items:center;gap:14px;max-width:min(560px,92vw);min-width:200px;padding:12px 20px 12px 14px;border-radius:999px;background:rgba(12,18,34,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 40px rgba(0,0,0,.5);backdrop-filter:blur(14px);cursor:pointer;animation:voin .22s ease-out}.voorbo{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9fe8ff,#1f8fff 60%,#1451c9)}.voorbt{font-size:15px;line-height:1.3;min-width:0;overflow-wrap:anywhere;max-height:6.5em;overflow:hidden}.voorb.listening .voorbo{animation:vopulse2 1.1s infinite}.voorb.thinking .voorbo{background:conic-gradient(#5ec8ff,#7a5cff,#ff5ca8,#5ec8ff);animation:vospin 1s linear infinite}.voorb.speaking .voorbo{background:radial-gradient(circle at 35% 30%,#b8ffd6,#2fd08a 60%,#138a5a);animation:vowave .7s ease-in-out infinite alternate}@keyframes voin{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}@keyframes vopulse2{0%{box-shadow:0 0 0 0 rgba(47,160,255,.7)}100%{box-shadow:0 0 0 16px rgba(47,160,255,0)}}@keyframes vospin{to{transform:rotate(360deg)}}@keyframes vowave{from{transform:scale(.88)}to{transform:scale(1.12)}}.vowk{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06)}.vowk b{display:block;font-size:13px}.vowk small{display:block;font-size:11px;opacity:.7;margin-top:2px}.vow.wait{color:#ffd166!important}.vow.wait::after{background:#ffd166;box-shadow:0 0 6px #ffd166}.vow{color:#7dffb0!important}.vow::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#7dffb0;box-shadow:0 0 6px #7dffb0}.gb.vow{position:relative}.vost{font-size:11px;opacity:.75;margin:-6px 0 10px;overflow-wrap:anywhere}.vofoot{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:11px;opacity:.7}@keyframes vopulse{0%{box-shadow:0 0 0 0 rgba(229,72,77,.6)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
-:host{display:block;--vh:100vh;height:var(--vh);overflow-y:auto;--ac:#e8c98f;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff6b6b;--mu:#9aa6bd;--tx:#eef1f6;--bd:rgba(255,255,255,.10);--cd:rgba(12,16,26,.55);--ta:.55;--tc:rgba(12,16,26,var(--ta));--tbd:rgba(255,255,255,calc(var(--ta) * .18));--serif:"Cormorant Garamond","Quint Serif",Georgia,"Times New Roman",serif;color:var(--tx);font-family:"Inter","Quint Sans",-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
+:host{display:block;--vh:100vh;height:var(--vh);overflow-y:auto;--ac:#e8c98f;--ok:#5fd39a;--warn:#f0b35a;--bad:#ff6b6b;--mu:#9aa6bd;--tx:#eef1f6;--bd:rgba(255,255,255,.10);--cd:rgba(12,16,26,.55);--ta:.55;--tc:rgba(12,16,26,var(--ta));--tbd:rgba(255,255,255,calc(var(--ta) * .18));--serif:"Cormorant Garamond","Intellect Serif",Georgia,"Times New Roman",serif;color:var(--tx);font-family:"Inter","Intellect Sans",-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif}
 @supports (height:100dvh){:host{--vh:100dvh}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 .si{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.12em}
@@ -1581,9 +1581,9 @@ class QuintDashboard extends HTMLElement {
       } catch (e) { this._haFail(id); }
     }
   }
-  /* sound of the big camera: the picture card of Home Assistant starts muted, so Quint turns the sound on (and keeps it on) and offers a Sound button, because phones only allow sound after a tap */
+  /* sound of the big camera: the picture card of Home Assistant starts muted, so Intellect turns the sound on (and keeps it on) and offers a Sound button, because phones only allow sound after a tap */
   /* the big camera through the WebRTC of Home Assistant (chosen per intercom): low delay and sound. If Home Assistant cannot do it for this camera, the normal camera stream is shown instead */
-  /* automatic: inside an app any camera is played by Quint's own WebRTC player, so its sound is under Quint's control; elsewhere the standard picture is kept. An intercom can force either way */
+  /* automatic: inside an app any camera is played by Intellect's own WebRTC player, so its sound is under Intellect's control; elsewhere the standard picture is kept. An intercom can force either way */
   _cvOn(ic, id) {
     if (!id || typeof RTCPeerConnection !== "function" || (this._cvBad || new Set()).has(id)) return false;
     const v = ic && ic.camera === id ? ic.view : "";
@@ -2068,7 +2068,7 @@ class QuintDashboard extends HTMLElement {
     }
     else if (a === "icsclose") { this._icSayOv = null; }
     else if (a === "icmclose") { this._icMsg = null; }
-    else if (a === "ictest") { const ic = this._icCur(); if (!ic) return; if (!ic.speaker || !ic.tts) { this._toast("Choose the speaker and the voice first"); return; } this._icSpeak(ic, "This is a test message from Quint."); return; }
+    else if (a === "ictest") { const ic = this._icCur(); if (!ic) return; if (!ic.speaker || !ic.tts) { this._toast("Choose the speaker and the voice first"); return; } this._icSpeak(ic, "This is a test message from Intellect."); return; }
     else if (a === "icmgo") { this._icMsg = null; this._nav("settings", { tab: "intercom" }); return; }
     else if (a === "g2close") { this._g2Stop(); this._g2Open = null; }
     else if (a === "g2mic") { this._g2Mute(); return; }
@@ -2289,7 +2289,7 @@ class QuintDashboard extends HTMLElement {
       let tried = ""; try { tried = sessionStorage.getItem("quint_rl") || ""; } catch (e) {}
       if (tried === d.running) return;
       try { sessionStorage.setItem("quint_rl", d.running); } catch (e) {}
-      this._toast("Quint " + d.running + " is ready, reloading…");
+      this._toast("Intellect " + d.running + " is ready, reloading…");
       setTimeout(() => this._reload(), 1200);
     }).catch(() => {});
   }
@@ -2349,7 +2349,7 @@ class QuintDashboard extends HTMLElement {
     if (a === "ureset") { if (c.perms) delete c.perms[v]; this._permPush(); return this._draw(true); }
     if (a === "mgr") {
       if (!this._admin()) return;
-      return this._h.callApi("POST", "quint/users", { action: "manager", user_id: c.manager === v ? "" : v }).then((d) => { if (d && d.manager) c.manager = d.manager; else delete c.manager; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} this._toast(c.manager ? "Quint admin chosen" : "No Quint admin"); this._draw(true); }).catch((e) => this._toast("Could not change it: " + this._err(e, "error")));
+      return this._h.callApi("POST", "quint/users", { action: "manager", user_id: c.manager === v ? "" : v }).then((d) => { if (d && d.manager) c.manager = d.manager; else delete c.manager; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} this._toast(c.manager ? "Intellect admin chosen" : "No Intellect admin"); this._draw(true); }).catch((e) => this._toast("Could not change it: " + this._err(e, "error")));
     }
     if (a === "unew") return this._userNew();
     if (a === "udel") return this._userDel(v);
@@ -2413,7 +2413,7 @@ class QuintDashboard extends HTMLElement {
     return this._h.callService(dom, srv, data);
   }
   /* the type a person chose for a device (Settings, Devices): the shown category; "other" takes it out of the categories */
-  /* a device with an appliance type (pump, irrigation, washer...) gets a card in its room and a tab named after its type: the cards are made here, as custom cards that Quint marks as its own (kauto) */
+  /* a device with an appliance type (pump, irrigation, washer...) gets a card in its room and a tab named after its type: the cards are made here, as custom cards that Intellect marks as its own (kauto) */
   _kindSync() {
     const c = this._c; if (!c || !this._h) return false;
     const before = JSON.stringify(c.custom || {}), cu = (c.custom = c.custom || {}), want = {};
@@ -2575,7 +2575,7 @@ class QuintDashboard extends HTMLElement {
   _addHint() {
     if (!this._admin() || !this._manual() || (this._c.added || []).length || this._c.noAddHint) return "";
     if (!this._addable().length) return "";
-    return `<div class="bc addh" data-go='{"p":"settings","tab":"devices"}' style="cursor:pointer;margin:12px 14px"><b>Add your devices</b><div class="lbl">Quint shows only the devices you add. Tap here to choose them. Categories like Lighting, Shades and Climate appear by themselves.</div></div>`;
+    return `<div class="bc addh" data-go='{"p":"settings","tab":"devices"}' style="cursor:pointer;margin:12px 14px"><b>Add your devices</b><div class="lbl">Intellect shows only the devices you add. Tap here to choose them. Categories like Lighting, Shades and Climate appear by themselves.</div></div>`;
   }
   _devOpts() {
     const c = this._c, sh = c.devShow || {};
@@ -2614,7 +2614,7 @@ class QuintDashboard extends HTMLElement {
     const o = this._devOpts(), big = (d) => (this._devCfg(d).look || o.look) === "card", A = list.filter((d) => !big(d)), B = list.filter(big);
     return (A.length ? `<div class="mxs g dbd" style="${this._mxStyle(cols || this._dbCols())}">${this._devCells(A, phone)}</div>` : "") + (B.length ? `<div class="mxs g dvg${phone ? " mxp" : ""}" style="${this._mxStyle(cols || this._mxCols(B.length))}">${this._devCells(B, phone)}</div>` : "");
   }
-  /* the Quint card of any entity: the service cards when the entity has a service, a plain Quint card for the rest */
+  /* the Intellect card of any entity: the service cards when the entity has a service, a plain Intellect card for the rest */
   /* ---------- the full thermostat card (also for KNX): every function the climate device offers ---------- */
   _thOpts() { const o = this._c.thermo || {}, b = (k) => o[k] !== false; return { on: b("on"), modes: b("modes"), presets: b("presets"), fan: b("fan"), swing: b("swing"), hum: b("hum"), power: b("power"), range: b("range"), step: [0.1, 0.5, 1].includes(+o.step) ? +o.step : 0, dec: +o.dec === 0 ? 0 : 1, names: o.names && typeof o.names === "object" ? o.names : {}, map: o.map && typeof o.map === "object" ? o.map : {}, cond: o.cond && typeof o.cond === "object" ? o.cond : {} }; }
   /* the entity the person chose for one thermostat function (temp, hum, target, mode, preset, fan, swing, power, window, valve, shift, action); "" when none or gone */
@@ -2638,7 +2638,7 @@ class QuintDashboard extends HTMLElement {
     return c.o === "not" ? a !== b : c.o === "gt" ? Number.isFinite(x) && Number.isFinite(y) && x > y : c.o === "lt" ? Number.isFinite(x) && Number.isFinite(y) && x < y : a === b;
   }
   _thEnt(id, fn) { const e = ((this._thOpts().map || {})[id] || {})[fn]; return e && this._h.states[e] && this._thCondOk(this._thCond(id, fn)) ? e : ""; }
-  /* the Quint backend looks at the entities of the same device and suggests what serves which function; only empty slots are filled */
+  /* the Intellect backend looks at the entities of the same device and suggests what serves which function; only empty slots are filled */
   async _thScan(id) {
     this._toast("Looking for the entities of the thermostat" + (id ? "" : "s") + "…");
     try {
@@ -2660,7 +2660,7 @@ class QuintDashboard extends HTMLElement {
     ["opmode", "Operation mode", 1, 1, "one address for all modes (DPT 20.102): 1 comfort, 2 standby, 3 economy, 4 frost protection", "mode"], ["m_comfort", "Comfort", 1, 1, "1 bit: 1 switches Comfort on", "bool"], ["m_standby", "Standby", 1, 1, "1 bit: 1 switches Standby on", "bool"], ["m_eco", "Economy / night", 1, 1, "1 bit: 1 switches Economy on", "bool"], ["m_frost", "Frost protection", 1, 1, "1 bit: 1 switches Frost protection on", "bool"],
     ["sp_comfort", "Comfort setpoint", 1, 2, "the temperature of the Comfort mode", "temp"], ["sp_standby", "Standby setpoint", 1, 2, "the temperature of the Standby mode", "temp"], ["sp_eco", "Economy setpoint", 1, 2, "the temperature of the Economy mode", "temp"], ["sp_frost", "Frost protection setpoint", 1, 2, "the temperature of the Frost protection", "temp"],
     ["hum", "Humidity", 0, 3, "the room humidity", "humidity"], ["valve", "Valve / heating output", 0, 3, "percent", "percent"], ["window", "Window contact", 0, 3, "1 bit: 1 = window open", "bool"], ["presence", "Presence", 0, 3, "1 bit: 1 = somebody is in the room", "bool"], ["heat_st", "Heating active", 0, 3, "1 bit status", "bool"], ["cool_st", "Cooling active", 0, 3, "1 bit status", "bool"], ["outdoor", "Outdoor temperature", 0, 3, "", "temp"], ["floor", "Floor temperature", 0, 3, "", "temp"], ["lock", "Child lock", 1, 3, "1 bit: 1 locks the thermostat", "bool"], ["boost", "Boost", 1, 3, "1 bit: 1 starts boost", "bool"],
-    ["vcmd", "Valve 1 open / close", 1, 4, "1 bit: Quint sends 1 to open the valve and 0 to close it. The status address (optional) is where the actuator reports the valve", "bool"], ["vcmd2", "Valve 2 open / close", 1, 4, "1 bit, only if you have a second valve: for example the cooling valve of a 4-pipe fan coil", "bool"],
+    ["vcmd", "Valve 1 open / close", 1, 4, "1 bit: Intellect sends 1 to open the valve and 0 to close it. The status address (optional) is where the actuator reports the valve", "bool"], ["vcmd2", "Valve 2 open / close", 1, 4, "1 bit, only if you have a second valve: for example the cooling valve of a 4-pipe fan coil", "bool"],
     ["fan_on", "Fan on / off", 1, 5, "1 bit: 0 switches the fan off", "bool"], ["fan_auto", "Fan auto", 1, 5, "1 bit: 1 = automatic fan", "bool"], ["fan_1", "Fan speed 1", 1, 5, "1 bit: 1 = speed 1", "bool"], ["fan_2", "Fan speed 2", 1, 5, "1 bit: 1 = speed 2", "bool"], ["fan_3", "Fan speed 3", 1, 5, "1 bit: 1 = speed 3", "bool"]]; }
   _ktTypes() { return [["bool", "1 bit · DPT 1"], ["temp", "Temp · 9.001"], ["percent", "Percent · 5.001"], ["humidity", "Humidity · 9.007"], ["mode", "Mode · 20.102"], ["u8", "1 byte · 5.010"], ["s8", "Signed · 6.010"]]; }
   _ktGA(x) { return /^(\d{1,2}\/\d{1,2}\/\d{1,3}|\d{1,2}\/\d{1,4})$/.test(String(x || "")); }
@@ -2732,18 +2732,18 @@ class QuintDashboard extends HTMLElement {
     try { for (const o of this._ktList()) { if (o.id === id) continue; const sl = (o.s || {})[fn]; if ((fn === "target" && o.spOwn) || (sl && sl.w && this._ktGA(sl.w))) await this._kxSet1(o.id, fn, v); } } finally { this._kxLink = false; }
   }
   async _kxSet1(id, fn, v) {
-    { const t1 = this._ktList().find((x) => x.id === id); if (t1 && t1.onOwn && fn === "onoff") {   /* the built-in on / off is kept by Quint on the server; off also switches the fan speeds off and closes the valves */
+    { const t1 = this._ktList().find((x) => x.id === id); if (t1 && t1.onOwn && fn === "onoff") {   /* the built-in on / off is kept by Intellect on the server; off also switches the fan speeds off and closes the valves */
       const on = +v ? 1 : 0, z = { ["q:" + id + ":onoff"]: on };
       if (!on) ["fan_on", "fan_auto", "fan_1", "fan_2", "fan_3", "vcmd", "vcmd2"].forEach((f) => { const o = (t1.s || {})[f]; if (o && o.w && !o.r && this._ktGA(o.w)) z[o.w] = 0; });
       else Object.assign(z, this._ktStartMap(t1));
       this._kxW = Date.now(); this._kx = { ...(this._kx || {}), ...z }; this._last = null; this._draw(true);
       try { await this._h.callApi("POST", "quint/knx", { thermostat: id, function: "onoff", value: on }); } catch (e) { this._toast("Could not switch it: " + this._err(e, "error")); this._kxPoll(true); }
       return; } }
-    { const t0 = this._ktList().find((x) => x.id === id); if (t0 && t0.spOwn && fn === "target") {   /* the built-in setpoint is kept by Quint on the server */
+    { const t0 = this._ktList().find((x) => x.id === id); if (t0 && t0.spOwn && fn === "target") {   /* the built-in setpoint is kept by Intellect on the server */
       const lim = this._ktLim(t0), val = Math.round(Math.max(lim.mn, Math.min(lim.mx, +v)) * 100) / 100; this._kxW = Date.now(); this._kx = { ...(this._kx || {}), ["q:" + id + ":target"]: val }; this._last = null; this._draw(true);
       try { await this._h.callApi("POST", "quint/knx", { thermostat: id, function: "target", value: val }); } catch (e) { this._toast("Could not set the temperature: " + this._err(e, "error")); this._kxPoll(true); }
       return; } }
-    if (fn === "fauto") {   /* the built-in auto fan is kept by Quint on the server */
+    if (fn === "fauto") {   /* the built-in auto fan is kept by Intellect on the server */
       const on = +v ? 1 : 0; this._kxW = Date.now(); this._kx = { ...(this._kx || {}), ["q:" + id + ":fauto"]: on }; this._last = null; this._draw(true);
       try { await this._h.callApi("POST", "quint/knx", { thermostat: id, function: "fauto", value: on }); } catch (e) { this._toast("Could not switch Auto: " + this._err(e, "error")); this._kxPoll(true); }
       return;
@@ -2871,20 +2871,20 @@ class QuintDashboard extends HTMLElement {
       return row(nme, hint, `<div class="kte">${rw ? `<input type="text" ${at2("w")} value="${E(sl.w || "")}" placeholder="write 1/1/6" autocomplete="off">` : ""}${rw === 2 ? "" : `<input type="text" ${at2("r")} value="${E(sl.r || "")}" placeholder="${rw ? "status 1/1/7" : "address 1/1/5"}" autocomplete="off">`}${sl.w || sl.r ? `<select ${at2("t")}>${TY.map(([k, n]) => `<option value="${k}" ${(sl.t || dt) === k ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}${sl.w || sl.r ? `<em>${v != null ? E(String(Math.round(v * 100) / 100)) : "no value yet"}</em>` : ""}</div>`); };
     const grp = (gi, title) => `<div class="lbl" style="margin:14px 4px 6px"><b>${E(title)}</b></div>` + this._KF().filter((f) => f[3] === gi).map(one).join("");
     const vb = t.vband != null && Number.isFinite(+t.vband) ? +t.vband : 2, two = !!((t.s || {}).vcmd2 || {}).w && !!((t.s || {}).vcmd || {}).w, vm = t.vmode === "both" ? "both" : "hc";
-    const vs = t.vstop !== false, valve = row("Control the valves by itself", (vs ? "on: heating: the valve closes when the room reaches the setpoint and opens again when the room is " + vb + "° below it. Cooling: closes at the setpoint and opens again " + vb + "° above it." : "on: a valve opens when the room is " + vb + "° below the setpoint and closes when it is " + vb + "° above it (cooling: the other way round).") + " The fan follows the valve. Needs the room temperature, the setpoint and a valve address. It works also when nobody has Quint open", tg(!!t.vctl, `data-s="ktv|${E(t.id)}"`)) +
+    const vs = t.vstop !== false, valve = row("Control the valves by itself", (vs ? "on: heating: the valve closes when the room reaches the setpoint and opens again when the room is " + vb + "° below it. Cooling: closes at the setpoint and opens again " + vb + "° above it." : "on: a valve opens when the room is " + vb + "° below the setpoint and closes when it is " + vb + "° above it (cooling: the other way round).") + " The fan follows the valve. Needs the room temperature, the setpoint and a valve address. It works also when nobody has Intellect open", tg(!!t.vctl, `data-s="ktv|${E(t.id)}"`)) +
       row("Stop at the setpoint", "on: the valve (and the fan) switch off as soon as the room reaches the setpoint. off: they keep running until the room is the switching distance past it", tg(vs, `data-s="ktvs|${E(t.id)}"`)) +
       row("Switching distance", vs ? "degrees away from the setpoint where it starts again" : "degrees around the setpoint", `<div class="kte"><input class="kn" type="text" inputmode="decimal" ${at("vband")} value="${t.vband != null ? E(t.vband) : ""}" placeholder="2" ></div>`) +
-      (two ? row("Two valves work", "how Quint uses valve 1 and valve 2", `<div class="seg sm"><button class="${vm === "hc" ? "on" : ""}" data-s="ktvm|${E(t.id)}|hc">Heating and cooling</button><button class="${vm === "both" ? "on" : ""}" data-s="ktvm|${E(t.id)}|both">Together</button></div>`) +
+      (two ? row("Two valves work", "how Intellect uses valve 1 and valve 2", `<div class="seg sm"><button class="${vm === "hc" ? "on" : ""}" data-s="ktvm|${E(t.id)}|hc">Heating and cooling</button><button class="${vm === "both" ? "on" : ""}" data-s="ktvm|${E(t.id)}|both">Together</button></div>`) +
         `<div class="lbl" style="padding:0 4px 8px">${vm === "hc" ? "Valve 1 is the heating valve and valve 2 the cooling valve. The one that is not needed stays closed." : "Both valves open and close at the same time."}</div>` : "") +
       (t.vctl && !["vcmd", "vcmd2"].some((f) => ((t.s || {})[f] || {}).w) ? '<div class="lbl" style="padding:2px 4px 8px;color:#ff8a8a">Add the write address of valve 1 below, otherwise nothing is sent.</div>' : "");
-    return `<div class="ov" data-ktov="bg"><div class="dlg kdlg"><div class="shd"><span>${this._ktNewT ? "Add a thermostat / FCU" : "Edit " + E(t.name || "thermostat")}</span><small>write address = where Quint sends; status address = where the device reports back. Press Save when you are done</small></div>` +
+    return `<div class="ov" data-ktov="bg"><div class="dlg kdlg"><div class="shd"><span>${this._ktNewT ? "Add a thermostat / FCU" : "Edit " + E(t.name || "thermostat")}</span><small>write address = where Intellect sends; status address = where the device reports back. Press Save when you are done</small></div>` +
       row("Name", "shown on the card", `<input type="text" ${at("name")} value="${E(t.name || "")}" placeholder="Living room FCU" style="width:200px">`) +
       row("Room", "the card shows in this room and on the Climate page", `<select ${at("room")} style="width:200px"><option value="">No room</option>${rooms.map((r) => `<option value="${E(r.id)}" ${t.room === r.id ? "selected" : ""}>${E(r.name)}</option>`).join("")}</select>`) +
       row("Setpoint range and step", this._ktAll().lim ? "lowest and highest are the same for all thermostats (KNX thermostats, All thermostats together). The step is yours" : "lowest, highest and the step of the + / − buttons", `<div class="kte"><input class="kn" type="text" inputmode="decimal" ${at("min")} ${this._ktAll().lim ? "disabled" : ""} value="${this._ktAll().lim ? lim.mn : t.min != null ? E(t.min) : ""}" placeholder="${lim.mn}" ><input class="kn" type="text" inputmode="decimal" ${at("max")} ${this._ktAll().lim ? "disabled" : ""} value="${this._ktAll().lim ? lim.mx : t.max != null ? E(t.max) : ""}" placeholder="${lim.mx}" ><input class="kn" type="text" inputmode="decimal" ${at("step")} value="${t.step != null ? E(t.step) : ""}" placeholder="${lim.st}" ></div>`) +
-      row("Use the built-in setpoint", "on: Quint keeps the wanted temperature itself (the + and − on the card), no KNX address is needed. The valves compare it with the room temperature", tg(!!t.spOwn, `data-s="ktsp|${E(t.id)}"`)) +
-      row("Use the built-in on / off", "on: Quint keeps the power state itself (the power button on the card), no KNX address is needed. Off switches the fan speeds off and closes the valves", tg(!!t.onOwn, `data-s="ktop|${E(t.id)}"`)) +
-      row("Use the built-in auto fan", "on: an Auto button appears next to the fan speeds. In Auto, Quint picks the speed from how far the room is from the setpoint: far away = fast, close = slow, reached = off. It needs the fan speed addresses (speed 1, 2, 3). With valve control the fan runs only while a valve is open. Choosing a speed by hand switches Auto off", tg(!!t.fanAuto, `data-s="ktfa|${E(t.id)}"`)) +
-      `<div class="lbl" style="margin:14px 4px 6px"><b>Temperature, setpoint, on / off, fan speed</b></div>` + this._KF().filter((f) => f[3] === 0 && !(t.onOwn && f[0] === "onoff")).map((f) => (t.spOwn && f[0] === "target" ? ["target", "Setpoint on KNX", 1, 0, "optional: Quint writes the built-in setpoint to the write address each time it changes, and follows both addresses: a setpoint written on the bus (ETS, a wall unit, another controller) becomes the setpoint here. Leave empty to keep it inside Quint", "temp"] : f)).map(one).join("") + `<div class="lbl" style="margin:14px 4px 6px"><b>Valves</b></div>` + valve + this._KF().filter((f) => f[3] === 4).map(one).join("") +
+      row("Use the built-in setpoint", "on: Intellect keeps the wanted temperature itself (the + and − on the card), no KNX address is needed. The valves compare it with the room temperature", tg(!!t.spOwn, `data-s="ktsp|${E(t.id)}"`)) +
+      row("Use the built-in on / off", "on: Intellect keeps the power state itself (the power button on the card), no KNX address is needed. Off switches the fan speeds off and closes the valves", tg(!!t.onOwn, `data-s="ktop|${E(t.id)}"`)) +
+      row("Use the built-in auto fan", "on: an Auto button appears next to the fan speeds. In Auto, Intellect picks the speed from how far the room is from the setpoint: far away = fast, close = slow, reached = off. It needs the fan speed addresses (speed 1, 2, 3). With valve control the fan runs only while a valve is open. Choosing a speed by hand switches Auto off", tg(!!t.fanAuto, `data-s="ktfa|${E(t.id)}"`)) +
+      `<div class="lbl" style="margin:14px 4px 6px"><b>Temperature, setpoint, on / off, fan speed</b></div>` + this._KF().filter((f) => f[3] === 0 && !(t.onOwn && f[0] === "onoff")).map((f) => (t.spOwn && f[0] === "target" ? ["target", "Setpoint on KNX", 1, 0, "optional: Intellect writes the built-in setpoint to the write address each time it changes, and follows both addresses: a setpoint written on the bus (ETS, a wall unit, another controller) becomes the setpoint here. Leave empty to keep it inside Intellect", "temp"] : f)).map(one).join("") + `<div class="lbl" style="margin:14px 4px 6px"><b>Valves</b></div>` + valve + this._KF().filter((f) => f[3] === 4).map(one).join("") +
       grp(5, "Fan by 1-bit addresses (instead of the 1 byte fan speed)") +
       (["fan_auto", "fan_1", "fan_2", "fan_3"].some((f) => ((t.s || {})[f] || {}).w) ? row("Fan speed when switched on", "when the thermostat is switched on the fan starts at this speed. Off on the card switches every speed off", `<select ${at("fanOn")} style="width:200px"><option value="">${((t.s || {}).fan_1 || {}).w ? "Speed 1" : "The lowest speed"} (default)</option>${[["fan_auto", "Auto"], ["fan_2", "Speed 2"], ["fan_3", "Speed 3"]].filter(([f]) => ((t.s || {})[f] || {}).w).map(([f, n]) => `<option value="${f}" ${t.fanOn === f ? "selected" : ""}>${n}</option>`).join("")}<option value="last" ${t.fanOn === "last" ? "selected" : ""}>The last speed used</option></select>`) : "") + grp(1, "Operation mode") +
       `<div class="btns" style="justify-content:flex-end;margin-top:12px;position:sticky;bottom:-1px;padding:10px 0 4px;background:#1a2136"><button data-s="ktclose|1">Cancel</button><button class="pri" data-s="ktsave|1">Save</button></div></div></div>`;
@@ -2902,7 +2902,7 @@ class QuintDashboard extends HTMLElement {
     if (nk === "scene") rws += row("Scene number", "1 to 64 (the number of the scene in the KNX actuator)", `<input type="text" inputmode="numeric" data-kdnew="sn" value="${E(w.sn || 1)}" style="width:70px">`);
     const ga = this._kdFns(nk).map(([fn, nme, rw, hint, dt]) => { const sl = (w.s || {})[fn] || {}, at2 = (k) => `data-kdng="${fn}|${k}"`;
       return row(nme, hint, `<div class="kte">${rw ? `<input type="text" ${at2("w")} value="${E(sl.w || "")}" placeholder="write 1/1/6" autocomplete="off">` : ""}<input type="text" ${at2("r")} value="${E(sl.r || "")}" placeholder="${rw ? "status 1/1/7" : "address 1/1/5"}" autocomplete="off">${nk === "sensor" ? `<select ${at2("t")}>${this._kdSTypes().map(([k, n]) => `<option value="${k}" ${(sl.t || dt) === k ? "selected" : ""}>${n}</option>`).join("")}</select>` : ""}</div>`); }).join("");
-    return `<div class="ov" data-kdov="bg"><div class="dlg kdlg"><div class="shd"><span>${editing ? "Edit KNX device" : "Add a KNX device"}</span><small>write address = where Quint sends; status address = where the device reports back</small></div>${rws}<div class="lbl" style="margin:12px 4px 6px">Group addresses</div>${ga}<div class="btns" style="justify-content:flex-end"><button data-s="kdclose|1">Cancel</button><button data-s="kdsave|1">Save</button></div></div></div>`;
+    return `<div class="ov" data-kdov="bg"><div class="dlg kdlg"><div class="shd"><span>${editing ? "Edit KNX device" : "Add a KNX device"}</span><small>write address = where Intellect sends; status address = where the device reports back</small></div>${rws}<div class="lbl" style="margin:12px 4px 6px">Group addresses</div>${ga}<div class="btns" style="justify-content:flex-end"><button data-s="kdclose|1">Cancel</button><button data-s="kdsave|1">Save</button></div></div></div>`;
   }
   /* the popup to add or change a group: name, kind of load, all devices of it or the ones you tick */
   _gpItems(w) {
@@ -2928,11 +2928,11 @@ class QuintDashboard extends HTMLElement {
   }
   _kdImpSheet() {
     const E = (t) => this._esc(t), im = this._kdImp, rooms = this._rooms(), tg = (on, a) => `<button class="sw ${on ? "on" : ""}" ${a}></button>`;
-    if (im.step !== "review") return `<div class="ov" data-kdov="bg"><div class="dlg kdlg"><div class="shd"><span>Import the KNX project</span><small>the group address file of ETS</small></div><div class="lbl" style="padding:2px 4px 12px">In ETS open your project, choose the group addresses, then Export, and save them as CSV. Choose that file here. Quint finds the lights, switches, shutters, sensors, contacts and scenes by the data type and the name of each address, and shows them for you to check before they are added.</div>${im.err ? `<div class="lbl" style="color:#ff8a8a;padding:0 4px 10px">${E(im.err)}</div>` : ""}<input type="file" accept=".csv,.txt,text/csv,text/plain" data-kdfile="1" style="color:var(--mu);font-size:13px;max-width:100%"><div class="btns" style="justify-content:flex-end"><button data-s="kdclose|1">Cancel</button></div></div></div>`;
+    if (im.step !== "review") return `<div class="ov" data-kdov="bg"><div class="dlg kdlg"><div class="shd"><span>Import the KNX project</span><small>the group address file of ETS</small></div><div class="lbl" style="padding:2px 4px 12px">In ETS open your project, choose the group addresses, then Export, and save them as CSV. Choose that file here. Intellect finds the lights, switches, shutters, sensors, contacts and scenes by the data type and the name of each address, and shows them for you to check before they are added.</div>${im.err ? `<div class="lbl" style="color:#ff8a8a;padding:0 4px 10px">${E(im.err)}</div>` : ""}<input type="file" accept=".csv,.txt,text/csv,text/plain" data-kdfile="1" style="color:var(--mu);font-size:13px;max-width:100%"><div class="btns" style="justify-content:flex-end"><button data-s="kdclose|1">Cancel</button></div></div></div>`;
     const it = im.items || [], n = it.filter((x) => x.inc).length, kK = { ...Object.fromEntries(this._kdKinds()), thermostat: "Thermostat" }, cnt = {}; it.forEach((x) => { cnt[x.kind] = (cnt[x.kind] || 0) + 1; });
     const sum = Object.entries(cnt).map(([k, v]) => v + " " + (kK[k] || k).toLowerCase() + (v > 1 ? "s" : "")).join(", ");
     return `<div class="ov" data-kdov="bg"><div class="dlg kdlg"><div class="shd"><span>Import the KNX project</span><small>${E(im.file || "")}</small></div>
-      <div class="lbl" style="padding:2px 4px 10px">${it.length ? `Found ${it.length} device${it.length === 1 ? "" : "s"}: ${E(sum)}.` : "No device found."} ${im.skipped ? `${im.skipped} address${im.skipped === 1 ? "" : "es"} with a data type that Quint cannot use were left out. ` : ""}${im.dup ? `${im.dup} already added before. ` : ""}Check the list, change a name if you want, and switch off what you do not need.</div>
+      <div class="lbl" style="padding:2px 4px 10px">${it.length ? `Found ${it.length} device${it.length === 1 ? "" : "s"}: ${E(sum)}.` : "No device found."} ${im.skipped ? `${im.skipped} address${im.skipped === 1 ? "" : "es"} with a data type that Intellect cannot use were left out. ` : ""}${im.dup ? `${im.dup} already added before. ` : ""}Check the list, change a name if you want, and switch off what you do not need.</div>
       ${it.length ? `<div class="srow"><div class="sl"><div class="sn">Room for all</div><div class="ss">devices whose name has no room in it</div></div><div class="sc"><select data-kdimproom="1" style="width:200px"><option value="">No room</option>${rooms.map((r) => `<option value="${E(r.id)}" ${im.room === r.id ? "selected" : ""}>${E(r.name)}</option>`).join("")}</select></div></div>
       <div class="btns" style="margin:0 0 8px"><button data-s="kdimpall|1">All on</button><button data-s="kdimpall|0">All off</button></div>` : ""}
       <div style="max-height:46vh;overflow:auto;padding-right:2px">${it.map((x, i) => { const rn = (rooms.find((r) => r.id === x.room) || {}).name;
@@ -2955,7 +2955,7 @@ class QuintDashboard extends HTMLElement {
     row.push(cur); if (row.some((x) => x.trim())) rows.push(row);
     return rows;
   }
-  /* the ETS group address export -> the devices Quint can make of it, found by the data type, the name of each address and the name of its group */
+  /* the ETS group address export -> the devices Intellect can make of it, found by the data type, the name of each address and the name of its group */
   _kdDetect(tx) {
     const rows = this._kdCsvRows(tx); if (rows.length < 2) throw new Error("the file is empty");
     let hi = rows.findIndex((r) => r.some((x) => /^\s*(address|adresse)\s*$/i.test(x))); if (hi < 0) hi = 0;
@@ -3567,14 +3567,23 @@ class QuintDashboard extends HTMLElement {
   /* the phone's back button always goes up one level (never sideways into pages seen before); press twice on Home to leave */
   _hInit() {
     if (this._hOn) return;
-    this._hOn = true; this._hd = 0;
-    try { history.pushState({ qn: 0 }, ""); } catch (e) {}
+    this._hOn = true; this._hd = 0; this._hArm = false;
+    /* Chrome and the WebView of the Home Assistant app skip a history step that a page made before the person touched it: the back key would then leave
+       the app at once. So the base step is made at the first touch, key press or click. */
+    this._hGest = () => this._hPush();
+    for (const t of ["pointerup", "touchend", "mouseup", "click", "keydown"]) window.addEventListener(t, this._hGest, true);
     this._pop = (e) => this._onPop(e);
     window.addEventListener("popstate", this._pop);
     this._kbNote(); this._kbR = () => { if (this._kbFocus()) this._kbSaw = true; this._kbNote(); }; window.addEventListener("resize", this._kbR);
     if (this.shadowRoot && !this._kbFi) { this._kbFi = () => { this._kbSaw = false; this._kbNote(); }; this.shadowRoot.addEventListener("focusin", this._kbFi); }
   }
-  _hOff() { this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; if (this._kbR) window.removeEventListener("resize", this._kbR); this._kbR = null; }
+  _hPush() {
+    if (this._hArm || !this._hOn) return;
+    this._hArm = true; this._hGestOff();
+    try { history.pushState({ qn: 0 }, ""); } catch (e) {}
+  }
+  _hGestOff() { if (this._hGest) for (const t of ["pointerup", "touchend", "mouseup", "click", "keydown"]) window.removeEventListener(t, this._hGest, true); }
+  _hOff() { this._hGestOff(); this._hOn = false; clearTimeout(this._exT); if (this._pop) window.removeEventListener("popstate", this._pop); this._pop = null; if (this._kbR) window.removeEventListener("resize", this._kbR); this._kbR = null; }
   _ov() { return !!(this._cam || this._more || this._pers || this._nc || this._dlg || this._sd || this._dsh || this._kdOpen || this._kdImp || this._ktOpen || this._ad || this._voOpen || this._gpOpen || this._icOpen || this._spOpen || this._g2Open || this._icMsg || this._icSayOv); }
   /* every open popup or window owns one history step, made while the person taps: the phone's back key then closes one window at a time and never leaves the app */
   _bkSync() {
@@ -3589,7 +3598,7 @@ class QuintDashboard extends HTMLElement {
     if (this._cam) { this._cam = null; this._camFb = false; } else if (this._more) this._more = false; else if (this._pers) this._pers = false; else if (this._nc) this._nc = false; else if (this._sd) this._sd = null; else if (this._ad) this._ad = null; else if (this._dlg) this._dlg = null; else if (this._dsh) this._dsh = null; else if (this._kdOpen) this._kdOpen = false; else if (this._ktOpen) { this._ktOpen = false; this._ktD = null; } else if (this._voOpen) { this._voClose(); } else if (this._kdImp) this._kdImp = null; else if (this._gpOpen) this._gpOpen = false; else if (this._icOpen) { this._icOpen = false; this._icDraft = null; } else if (this._spOpen) { this._spOpen = false; this._spD = null; } else if (this._g2Open) { this._g2Stop(); this._g2Open = null; } else if (this._icMsg) this._icMsg = null; else if (this._icSayOv) this._icSayOv = null;
     this._draw(true);
   }
-  /* for an app of your own: window.quintBack() takes one step back inside Quint and answers true; false means Quint is at its start, so the app may close */
+  /* for an app of your own: window.quintBack() takes one step back inside Intellect and answers true; false means Intellect is at its start, so the app may close */
   _backJs() {
     if (this._kbOpen()) { try { this.shadowRoot.activeElement.blur(); } catch (e) {} return true; }   /* the keypad first */
     if (this._ov()) { this._ovClose(); return true; }
@@ -4220,7 +4229,7 @@ class QuintDashboard extends HTMLElement {
     if (d === "binary_sensor") return (["door", "garage_door", "window", "opening"].includes(dc) || (sec && !["motion", "occupancy", "presence", "tamper", "smoke", "gas", "moisture", "carbon_monoxide"].includes(dc))) && n.state === "on";
     return false;
   }
-  /* phone notifications: the server sends the alerts to the Home Assistant mobile app, so they arrive with no Quint page open */
+  /* phone notifications: the server sends the alerts to the Home Assistant mobile app, so they arrive with no Intellect page open */
   _pushInfo() {
     if (!this._pi && !this._piBusy && this._h && this._h.callApi) {
       this._piBusy = true;
@@ -4237,7 +4246,7 @@ class QuintDashboard extends HTMLElement {
     const ac = this._ac && this._ac.state, A = !!(window.AudioContext || window.webkitAudioContext);
     return sec("This device", "what this screen can do (useful for an app of your own)",
       row("Where it runs", app ? "inside an app (WebView)" : "in a normal browser", app ? mid("App") : ok("Browser")) +
-      row("Page size", `page ${iw} px, screen ${sw} px` + (this._zoomed ? ". The app shows the page zoomed out: Quint corrects it, and in your app turn off useWideViewPort and loadWithOverviewMode" : ""), this._zoomed ? mid("Zoomed out") : ok("OK")) +
+      row("Page size", `page ${iw} px, screen ${sw} px` + (this._zoomed ? ". The app shows the page zoomed out: Intellect corrects it, and in your app turn off useWideViewPort and loadWithOverviewMode" : ""), this._zoomed ? mid("Zoomed out") : ok("OK")) +
       row("Storage", st ? "settings of this device are kept" : "turn on settings.domStorageEnabled in the app", st ? ok("OK") : no("Off")) +
       row("Sound", !A ? "this app has no audio engine" : ac === "running" ? "camera sound and the chime can play" : "starts after your first tap. If it stays off in an app of your own: settings.mediaPlaybackRequiresUserGesture = false", !A ? no("None") : ac === "running" ? ok("Ready") : mid("Waits for a tap")) +
       row("Test the sound", "plays the chime now", '<button class="sbtn" data-s="devsnd|1">Play</button>') +
@@ -4249,7 +4258,7 @@ class QuintDashboard extends HTMLElement {
   _pushSec(sec, row, tg) {
     const p = { on: false, targets: [], ...(this._c.push || {}) }, pi = this._pushInfo(); p.all = p.all === undefined ? !(p.targets || []).length : p.all === true;
     const names = pi.phones.map((n) => `<button class="sbtn ${p.targets.includes(n) ? "pri2" : ""}" data-s="push|t|${n}">${p.targets.includes(n) ? "✓ " : ""}${this._esc(n.replace(/^mobile_app_/, "").replace(/_/g, " "))}</button>`).join("");
-    return sec("Phone notifications", "the same alerts on the Home Assistant mobile app, even when Quint is closed",
+    return sec("Phone notifications", "the same alerts on the Home Assistant mobile app, even when Intellect is closed",
       row("Send alerts to phones", "alarm, smoke, leaks, doorbell, doors left open, low batteries and Home Assistant messages, as chosen above (quiet hours apply; alarm and smoke alerts still ring)", tg(p.on, `data-s="push|on|${p.on ? 0 : 1}"`)) +
       (p.on ? row("Every phone", "every user's phone with the Home Assistant app gets the alerts, also phones added later. Turn off to choose phones", tg(p.all, `data-s="push|all|${p.all ? 0 : 1}"`)) +
         (p.all ? row("Phones found", pi.loading ? "looking for phones…" : pi.phones.length ? pi.phones.length + " phone" + (pi.phones.length > 1 ? "s" : "") + ": " + pi.phones.map((n) => n.replace(/^mobile_app_/, "").replace(/_/g, " ")).join(", ") : "No phone with the Home Assistant app was found. Install the app, sign in and allow notifications, then reload this page", "")
@@ -4665,7 +4674,7 @@ class QuintDashboard extends HTMLElement {
       }
     }
     const mode = ["single", "restart", "queued", "parallel"].includes(X.mode) ? X.mode : "single";
-    return { cfg: { alias: name, description: "Created in Quint", mode, trigger: tr, condition: co, action: ac, variables: { quint: { v: 1, name, mode, trig: X.trig, cond: X.cond, act: X.act } } } };
+    return { cfg: { alias: name, description: "Created in Intellect", mode, trigger: tr, condition: co, action: ac, variables: { quint: { v: 1, name, mode, trig: X.trig, cond: X.cond, act: X.act } } } };
   }
   async _abKey(k) {
     if (!this._admin()) return;
@@ -4697,7 +4706,7 @@ class QuintDashboard extends HTMLElement {
     const st = this._h.states[eid], id = st && st.attributes.id; if (!id) return this._toast("This automation has no id, edit it in Home Assistant");
     let cfg; try { cfg = await this._h.callApi("GET", "config/automation/config/" + id); } catch (e) { return this._toast("Could not read it: " + this._err(e, "not available")); }
     const m = cfg && cfg.variables && cfg.variables.quint;
-    if (!m || !Array.isArray(m.act)) return this._toast("This automation was not made in Quint. Edit it in Home Assistant");
+    if (!m || !Array.isArray(m.act)) return this._toast("This automation was not made in Intellect. Edit it in Home Assistant");
     this._ab = { id, name: m.name || cfg.alias || "", mode: m.mode || "single", trig: structuredClone(m.trig || []), cond: structuredClone(m.cond || []), act: structuredClone(m.act || []), err: "" }; this._last = null; this._draw(true);
   }
   async _abDel(eid) {
@@ -5053,11 +5062,11 @@ class QuintDashboard extends HTMLElement {
         sec("UniFi Access intercom (Ubiquiti UA-G3)", "one tap fills the camera, snapshot, door lock or unlock button, doorbell, speaker and voice from your Home Assistant entities (UniFi Protect and UniFi Access). Then check each field below", `<div class="btns"><button class="pri" data-s="icunifi|">Set up for a UniFi intercom</button></div><div class="lbl" style="padding:8px 4px 0">When the bell rings the tile shows a green Answer button that opens the picture. There you can Unlock and Lock the door and say a quick reply through the intercom speaker. Talking live with your own voice needs the Two-way talk with go2rtc section below.</div>`) +
         sec("UniFi Access: what you get in Home Assistant", "which camera option fits your door station",
           `<div class="lbl" style="padding:6px 4px 10px"><b>Option 1: UniFi Access integration</b> (built into Home Assistant 2026.4). A reader (G2 or G3 Reader Pro, Intercom, G3 Intercom) gives <b>no live video</b> to Home Assistant, only a snapshot. Create the API token in the <b>UniFi Access app</b> under Settings → General → API Token (not the console Integrations page). Per door you get an Unlock button, the doorbell event (<code>event.…_doorbell</code>, event type <code>ring</code>), a door open/closed sensor and the snapshot <code>image.…_thumbnail</code>.<br>In the fields above: <b>Door snapshot</b> = the image entity, <b>Doorbell sensor</b> = the event entity, <b>Unlock door</b> = the button, <b>Door status</b> = the door sensor.</div><div class="lbl" style="padding:0 4px 10px"><b>Option 2: G6 Entry or G6 Pro Entry</b> added through the <b>UniFi Protect</b> integration is a normal live camera (needs Protect 7.2.105 or newer, an API key and a local user; the stream is RTSPS). Choose it as <b>Camera</b> above and also add UniFi Access for the unlock and doorbell events.</div><div class="lbl" style="padding:0 4px 4px"><b>Option 3: keep your reader</b> and add a UniFi Protect camera next to the door. Choose that camera as <b>Camera</b>; the reader still provides unlock, doorbell and the snapshot.</div>`) +
-        sec("Talk (WebRTC)", "see and hear the visitor and speak to them with your own voice from this device. By default Quint uses the WebRTC of Home Assistant itself with the camera chosen above, so no go2rtc address is needed. Home Assistant uses its built-in go2rtc for this. The microphone only works on https, and the camera must accept voice (two-way audio)",
+        sec("Talk (WebRTC)", "see and hear the visitor and speak to them with your own voice from this device. By default Intellect uses the WebRTC of Home Assistant itself with the camera chosen above, so no go2rtc address is needed. Home Assistant uses its built-in go2rtc for this. The microphone only works on https, and the camera must accept voice (two-way audio)",
           row("Talk through", "Home Assistant: uses the camera above. go2rtc: your own go2rtc server, filled in below", `<select data-icf="g2m"><option value="" ${ic.g2m !== "go2rtc" ? "selected" : ""}>Home Assistant WebRTC (camera above)</option><option value="go2rtc" ${ic.g2m === "go2rtc" ? "selected" : ""}>go2rtc address (below)</option></select>`) +
           row("go2rtc address", "the address of go2rtc itself, with its port (1984 by default), for example 192.168.1.10:1984. Not the address of Home Assistant. Without http:// or https:// it uses http://", txt("g2url", "https://192.168.1.10:1984")) +
           row("Stream name", "the name under streams: in the go2rtc.yaml file", txt("g2src", "front_door")) +
-          `<div class="lbl" style="padding:2px 4px 8px">Only needed when Talk goes through your own go2rtc:<br><b>1.</b> Install go2rtc (the add-on from <code>github.com/AlexxIT/hassio-addons</code>, or Docker image <code>alexxit/go2rtc</code>). It listens on port 1984.<br><b>2.</b> In its <code>go2rtc.yaml</code> add the stream of your door station. For UniFi use <code>rtspx://</code> and leave out <code>?enableSrtp</code>:<br><code>streams:</code><br><code>&nbsp;&nbsp;front_door: rtspx://CONSOLE-IP:7441/STREAM-KEY</code><br><b>3.</b> Open <code>http://GO2RTC-IP:1984</code>, press Links next to the stream and open the WebRTC page with <code>video+audio+microphone</code>. Check that you hear the door and that the door hears you.<br><b>4.</b> The browser only allows the microphone on an https page, so go2rtc needs an https address (a reverse proxy, or the TLS setting of go2rtc). Put that address above.<br><b>5.</b> Quint connects to go2rtc itself (no embedded page), so go2rtc must allow it. In <code>go2rtc.yaml</code> add:<br><code>api:</code><br><code>&nbsp;&nbsp;origin: "*"</code><br>If go2rtc is behind a reverse proxy, the proxy must not block it either.<br><b>6.</b> A Talk button now shows the live picture in a popup with your microphone. Whether the door station accepts voice over the stream depends on the device: if step 3 does not work, it will not work here either.</div>`) +
+          `<div class="lbl" style="padding:2px 4px 8px">Only needed when Talk goes through your own go2rtc:<br><b>1.</b> Install go2rtc (the add-on from <code>github.com/AlexxIT/hassio-addons</code>, or Docker image <code>alexxit/go2rtc</code>). It listens on port 1984.<br><b>2.</b> In its <code>go2rtc.yaml</code> add the stream of your door station. For UniFi use <code>rtspx://</code> and leave out <code>?enableSrtp</code>:<br><code>streams:</code><br><code>&nbsp;&nbsp;front_door: rtspx://CONSOLE-IP:7441/STREAM-KEY</code><br><b>3.</b> Open <code>http://GO2RTC-IP:1984</code>, press Links next to the stream and open the WebRTC page with <code>video+audio+microphone</code>. Check that you hear the door and that the door hears you.<br><b>4.</b> The browser only allows the microphone on an https page, so go2rtc needs an https address (a reverse proxy, or the TLS setting of go2rtc). Put that address above.<br><b>5.</b> Intellect connects to go2rtc itself (no embedded page), so go2rtc must allow it. In <code>go2rtc.yaml</code> add:<br><code>api:</code><br><code>&nbsp;&nbsp;origin: "*"</code><br>If go2rtc is behind a reverse proxy, the proxy must not block it either.<br><b>6.</b> A Talk button now shows the live picture in a popup with your microphone. Whether the door station accepts voice over the stream depends on the device: if step 3 does not work, it will not work here either.</div>`) +
         sec("Audio call", "an entity or service that starts the call, or a link like sip:101@pbx or tel:+974…", act("audio", "")) +
         sec("Video call (optional)", "extra action when Video call is tapped; the big camera always opens", act("video", "")) +
         `<datalist id="ic-ents">${Object.keys(this._h.states).sort().map((i) => `<option value="${E(i)}">`).join("")}</datalist>`;
@@ -5116,7 +5125,7 @@ class QuintDashboard extends HTMLElement {
     else if (d === "fan" && a.percentage != null) it.p = a.percentage;
     return it;
   }
-  /* ---------- voice assistant: say or type a command, Quint does it ---------- */
+  /* ---------- voice assistant: say or type a command, Intellect does it ---------- */
   _voCfg() { const v = this._c && this._c.voice; return v && typeof v === "object" ? v : {}; }
   _voOn() { return !!this._h && this._voCfg().on !== false; }
   _voHa() { return this._voCfg().ha !== false && !this._perm() && !!(this._h && this._h.callWS); }   /* a person with limits never reaches Home Assistant's own assistant, which would ignore those limits */
@@ -5129,9 +5138,9 @@ class QuintDashboard extends HTMLElement {
     const r = await this._voAsk(q); this._aiTestA = r.say; this._last = null; this._draw(true);
   }
   _voSR() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
-  _voLang() { return this._voCfg().lang || "en-US"; }   /* the built-in commands are English: the browser's own language (Arabic, German...) would not understand "Quint" or "lights" */
+  _voLang() { return this._voCfg().lang || "en-US"; }   /* the built-in commands are English: the browser's own language (Arabic, German...) would not understand "Intellect" or "lights" */
   _voClose() { this._voOpen = false; this._voStop(); try { speechSynthesis.cancel(); } catch (e) {} }
-  /* ---------- wake word: say "Quint, turn off the lights" without touching the screen (this device, while the panel is open) ---------- */
+  /* ---------- wake word: say "Intellect, turn off the lights" without touching the screen (this device, while the panel is open) ---------- */
   _voWakeOn() { try { return localStorage.getItem("quint_vowake") === "1"; } catch (e) { return false; } }
   _voMyWord() { try { return localStorage.getItem("quint_voword") || ""; } catch (e) { return ""; } }
   _voWords() { const w = String(this._voMyWord() || this._voCfg().word || "quint, kwint, quinn, intellect").toLowerCase().split(",").map((x) => x.trim().replace(/[^\p{L}\p{N} ]+/gu, "").trim()).filter(Boolean); return w.length ? w : ["quint"]; }
@@ -5170,7 +5179,7 @@ class QuintDashboard extends HTMLElement {
           }
         };
         r.onerror = (e) => {
-          if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is blocked. Allow it for this site (it needs https), or tap the page once. Quint keeps trying."; this._voWkFail = (this._voWkFail || 0) + 1; this._voWkNext = Date.now() + Math.min(15000, 2000 * this._voWkFail); this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
+          if (e.error === "not-allowed" || e.error === "service-not-allowed") { this._voWakeErr = "The microphone is blocked. Allow it for this site (it needs https), or tap the page once. Intellect keeps trying."; this._voWkFail = (this._voWkFail || 0) + 1; this._voWkNext = Date.now() + Math.min(15000, 2000 * this._voWkFail); this._voErr = this._voWakeErr; this._last = null; this._draw(true); }
           else if (e.error !== "no-speech" && e.error !== "aborted") this._voWkLast = e.error === "network" ? "network: the browser could not reach its speech service" : e.error === "audio-capture" ? "audio-capture: no microphone found" : e.error === "language-not-supported" ? "language-not-supported: change the language in Settings" : e.error;
         };
         r.onend = () => { if (this._voWk === r) this._voWk = null; this._voWkEnd = Date.now(); if (!(this._voWkNext > Date.now())) this._voWkNext = Date.now() + 250; };   /* the browser ends a session now and then: the next one starts a moment later */
@@ -5220,7 +5229,7 @@ class QuintDashboard extends HTMLElement {
     });
     if (this._svOk("climate")) this._ktList().filter((t) => this._rmOk(t.room || "")).forEach((t) => targets.push({ id: t.id, name: t.name || "Thermostat", room: t.room || "", type: "climate", src: "kt" }));
     const scenes = this._scenes().map((s) => ({ key: s.key, name: s.nm }));
-    /* things Quint may only be asked about, never operate by voice: locks, doors and windows, temperature sensors */
+    /* things Intellect may only be asked about, never operate by voice: locks, doors and windows, temperature sensors */
     const watch = [], SEC = ["door", "garage", "gate", "window", "damper", "shutter"];
     Object.keys(S).forEach((id) => {
       const d = id.split(".")[0], a = S[id].attributes || {}, dc = a.device_class; if (this._hid(id) || !this._rmOk(this._roomOf(id)) || S[id].state === "unavailable") return;
@@ -5353,7 +5362,7 @@ class QuintDashboard extends HTMLElement {
       this._voMute = Math.max(this._voMute || 0, Date.now() + 500);
     } catch (e) {}
   }
-  /* what happens with an answer: shown, spoken, and (after the wake word) Quint keeps listening for a follow-up for a few seconds, like Alexa */
+  /* what happens with an answer: shown, spoken, and (after the wake word) Intellect keeps listening for a follow-up for a few seconds, like Alexa */
   _voReply(r, wake, timer) {
     const o = this._voCfg(), say = r.say || "";
     if (r.stop) { this._voOrbHide(0); return; }
@@ -5372,8 +5381,8 @@ class QuintDashboard extends HTMLElement {
     try {
       const ss = window.speechSynthesis; if (!ss) { this._voSpkErr = "this browser cannot speak"; if (cb) setTimeout(cb, 600); return; }
       const txt = String(t), L = lang || "en-US";
-      this._voMute = Date.now() + 1200 + 70 * txt.length;   /* the listener ignores what it hears while Quint talks */
-      this._voWakeStop(); this._voWkNext = Date.now() + 900 + 55 * txt.length;   /* and an open microphone silences the speaker on some phones: it is closed while Quint talks and opens again afterwards */
+      this._voMute = Date.now() + 1200 + 70 * txt.length;   /* the listener ignores what it hears while Intellect talks */
+      this._voWakeStop(); this._voWkNext = Date.now() + 900 + 55 * txt.length;   /* and an open microphone silences the speaker on some phones: it is closed while Intellect talks and opens again afterwards */
       ss.cancel();
       setTimeout(() => {   /* speak right after cancel is dropped by some browsers: wait a moment */
         try {
@@ -5412,7 +5421,7 @@ class QuintDashboard extends HTMLElement {
     if (this._voCfg().short && r.ok !== false) r.say = "OK.";   /* like Alexa: just "OK" */
     return r;
   }
-  /* what Home Assistant's own assistant (or an AI agent set up there) answers when Quint does not know the command */
+  /* what Home Assistant's own assistant (or an AI agent set up there) answers when Intellect does not know the command */
   async _voAsk(text) {
     const o = this._voCfg(), msg = { type: "conversation/process", text };
     if (o.lang) msg.language = String(o.lang).split("-")[0];   /* otherwise the assistant answers in the language of Home Assistant */
@@ -5511,7 +5520,7 @@ class QuintDashboard extends HTMLElement {
     if (a === "orbx") { try { speechSynthesis.cancel(); } catch (e) {} this._voAwait = 0; this._voOrbHide(0); return; }
     if (a.startsWith("rate|")) { try { localStorage.setItem("quint_vorate", a.slice(5)); } catch (e) {} this._voAct("tspk", {}); this._last = null; this._draw(true); return; }
     if (a === "wakere") { this._voWakeErr = ""; this._voWakeStop(); this._voWkNext = 0; this._voWakeTick(true); this._last = null; this._draw(true); return; }
-    if (a === "tspk") { this._voSpkErr = ""; this._voSpeak("Hello, this is Quint. If you can hear me, the speaker works.", this._voCfg().lang); this._toast("Speaking…"); setTimeout(() => { this._last = null; this._draw(true); }, 2500); return; }
+    if (a === "tspk") { this._voSpkErr = ""; this._voSpeak("Hello, this is Intellect. If you can hear me, the speaker works.", this._voCfg().lang); this._toast("Speaking…"); setTimeout(() => { this._last = null; this._draw(true); }, 2500); return; }
     if (a === "tmic") { this._voTestRes = "Listening… say something"; this._voTestOnly = true; this._voAct("mic", {}); return; }
     if (a === "tperm") { this._voPermQ(true); return; }
     if (a === "wake") { if (!this._voWakeOn() && !this._voSR()) { this._voErr = "This browser or app cannot listen, so the wake word is not available here."; this._last = null; return this._draw(true); } this._voErr = ""; return this._voWakeSet(!this._voWakeOn()); }
@@ -6560,7 +6569,7 @@ class QuintDashboard extends HTMLElement {
   _list(s) {
     return `${this._top()}<h1>${SV[s].i} ${SV[s].n}</h1>${this._frList("list:" + s, this._ents(s), s === "cameras" ? 320 : 200, true, `grid-template-columns:repeat(auto-fill,minmax(calc(${s === "cameras" ? 320 : 200}px * var(--tm,1)),1fr))`)}`;
   }
-  /* ---------- 3D house: Quinteca 3D (carried inside Quint) as the Home page, a page of its own and the plan editor ---------- */
+  /* ---------- 3D house: Quinteca 3D (carried inside Intellect) as the Home page, a page of its own and the plan editor ---------- */
   /* the time of day shown on the 3D house, chosen on the house itself and kept on this device: live (the real sun), day, evening, night */
   _hour() {
     /* the Day/Night buttons are gone: the house follows the real sun (a test can still set _hr) */
@@ -6661,7 +6670,7 @@ class QuintDashboard extends HTMLElement {
     }
     return new Set();
   }
-  /* the plan (floors and rooms) as the 3D editor saved it: used to open the Quint room of a tapped 3D room */
+  /* the plan (floors and rooms) as the 3D editor saved it: used to open the Intellect room of a tapped 3D room */
   _h3dPlan(force) {
     const t = Date.now();
     if (this._h3pl && !force && t - this._h3pl.t < 120000) return this._h3pl.b;
@@ -6677,7 +6686,7 @@ class QuintDashboard extends HTMLElement {
     ((b && b.floors) || []).forEach((f) => { (f.rooms || []).forEach((r) => out.push({ id: r.id, name: r.name || "", area: r.area_id || "", floor: f.id, fname: f.name || "" })); (f.outdoor || f.areas || []).forEach((a) => { if (a && a.area_id) out.push({ id: a.id, name: a.name || "", area: a.area_id, floor: f.id, fname: f.name || "" }); }); });
     return out;
   }
-  /* the Quint room that belongs to a room of the 3D plan (same Home Assistant area, else the same name) */
+  /* the Intellect room that belongs to a room of the 3D plan (same Home Assistant area, else the same name) */
   _h3dQRoom(zid) {
     const z = this._h3dZones().find((x) => x.id === zid), rs = this._rooms();
     if (!z) return null;
@@ -6732,7 +6741,7 @@ class QuintDashboard extends HTMLElement {
     return false;
   }
   _h3dBox(ctx) {
-    if (!this._h3dInst()) return `<div class="h3n"><b>The 3D house is not available</b><span>${this._esc((this._neon && this._neon.error) || "Restart Home Assistant after installing or updating Quint, then reload this page.")}</span></div>`;
+    if (!this._h3dInst()) return `<div class="h3n"><b>The 3D house is not available</b><span>${this._esc((this._neon && this._neon.error) || "Restart Home Assistant after installing or updating Intellect, then reload this page.")}</span></div>`;
     return `<div class="h3d ${ctx}" data-lv="house:${ctx}"><div class="h3ld">Loading the 3D house…</div></div>`;
   }
   _housePage() { return `<div class="page housepg">${this._h3dBox("page")}</div>`; }
@@ -6803,11 +6812,11 @@ class QuintDashboard extends HTMLElement {
     if (!p.isConnected) return;
     if (!this._am) { try { await this._autoLoad(); } catch (e) {} if (!p.isConnected) return; }
     if (!this._neonHave()) {
-      if (!p.querySelector(".h3n")) p.innerHTML = `<div class="h3n"><b>The 3D house could not be loaded</b><span>${this._esc(this._neonErr || "Restart Home Assistant after installing or updating Quint, then reload this page.")}</span><button class="sbtn" data-h3d="retry">Try again</button></div>`;
+      if (!p.querySelector(".h3n")) p.innerHTML = `<div class="h3n"><b>The 3D house could not be loaded</b><span>${this._esc(this._neonErr || "Restart Home Assistant after installing or updating Intellect, then reload this page.")}</span><button class="sbtn" data-h3d="retry">Try again</button></div>`;
       return;
     }
     this._h3el = this._h3el || {};
-    this._h3dPlan();   // the rooms of the plan, so a tapped 3D room finds its Quint room
+    this._h3dPlan();   // the rooms of the plan, so a tapped 3D room finds its Intellect room
     const cfg = this._h3dCfg(ctx, p), key = JSON.stringify(cfg);
     const qc = this._qcolSet();
     let el = this._h3el[ctx];
@@ -6830,7 +6839,7 @@ class QuintDashboard extends HTMLElement {
     });
     ["back", "floor-tap", "close"].forEach((ev) => el.addEventListener(ev, () => Promise.resolve(el.updateComplete).then(() => this._h3Room(el, el._roomId || null))));
   }
-  /* a room of the 3D house was opened (or closed): open its Quint room page, or offer a button for it */
+  /* a room of the 3D house was opened (or closed): open its Intellect room page, or offer a button for it */
   _h3Room(el, id) {
     const chip = el._chip, open = !!id && el._roomId === id, q = open ? this._h3dQRoom(id) : null, tap = this._h3d().tap;
     if (open && q && tap === "quint") { el._roomId = null; try { el.requestUpdate(); } catch (e) {} if (chip) chip.hidden = true; this._nav("room", { room: q.id }); return; }
@@ -7008,8 +7017,8 @@ class QuintDashboard extends HTMLElement {
     const cams = ["default", "top", "corner", "dollhouse", "front", "side"], cl = ["Standard", "From above", "Corner", "Dollhouse", "Front", "Side"];
     const fxs = [["live", "Follow the weather"], ["off", "Off"]];
     const prev = [["", "Live"], ["rainy", "Rain"], ["lightning-rainy", "Storm"], ["snowy", "Snow"], ["fog", "Fog"], ["clear", "Clear"]];
-    return sec("Auto house", "Quint draws the house in Quinteca 3D for you from your floors and rooms: walls, doors, windows, furniture and your lamps",
-      row("Floors and rooms to use", "tick what belongs to the house. S, M and L change how big a room is drawn. Garden, terrace and balcony stay out unless you tick them", `<span></span>`) + `<div class="hal">${list || '<div class="lbl">No rooms yet. Add floors and rooms in Quint first.</div>'}</div>` +
+    return sec("Auto house", "Intellect draws the house in Quinteca 3D for you from your floors and rooms: walls, doors, windows, furniture and your lamps",
+      row("Floors and rooms to use", "tick what belongs to the house. S, M and L change how big a room is drawn. Garden, terrace and balcony stay out unless you tick them", `<span></span>`) + `<div class="hal">${list || '<div class="lbl">No rooms yet. Add floors and rooms in Intellect first.</div>'}</div>` +
       row("Furniture", "beds, sofas, kitchens, bathrooms and more, chosen by the kind of room", tg(a.furn, 'data-s="ah|o|furn"')) +
       row("Windows", "in the outer walls, sized by the room", tg(a.win, 'data-s="ah|o|win"')) +
       row("Build the 3D house", "writes this plan into Quinteca 3D so you can turn, zoom and edit it. A restore point of your old plan is kept", `<button class="sbtn pri2" data-s="ah|build" ${this._h3dInst() ? "" : "disabled"}>${this._autoBusy ? "Building…" : "Build the 3D house"}</button>`) + (st ? `<div class="lbl" style="padding:6px 4px">${E(st)}</div>` : "") +
@@ -7110,15 +7119,15 @@ class QuintDashboard extends HTMLElement {
     }
   }
   _h3dOpenEditor() { this._nav("h3edit"); }
-  /* the plan editor and all Quinteca settings: the Quinteca 3D panel inside Quint (admins) */
+  /* the plan editor and all Quinteca settings: the Quinteca 3D panel inside Intellect (admins) */
   _h3editPage() {
     return `<div class="h3e"><div class="h3eb"><button class="back" data-go='{"p":"settings","tab":"h3d"}'>‹ 3D house settings</button><span>Draw the house, place devices, packs, voice and everything else of Quinteca 3D</span></div><div class="h3ep" data-lv="house:edit"><div class="h3ld">Loading the 3D editor…</div></div></div>`;
   }
   async _mountH3Edit(p) {
     await this._neonLoad();
     if (!p.isConnected) return;
-    if (!this._neonHave() || !customElements.get("neonplan3d-panel")) { p.innerHTML = `<div class="h3n"><b>The 3D editor could not be loaded</b><span>${this._esc(this._neonErr || "Restart Home Assistant after installing or updating Quint, then reload this page.")}</span><button class="sbtn" data-h3d="retry">Try again</button></div>`; return; }
-    try { localStorage.setItem("neonplan3d.diagInvite", "0"); localStorage.setItem("neonplan3d.ext.newsletter", "hidden"); } catch (e) {}   // no invitations to usage reports or a newsletter inside Quint
+    if (!this._neonHave() || !customElements.get("neonplan3d-panel")) { p.innerHTML = `<div class="h3n"><b>The 3D editor could not be loaded</b><span>${this._esc(this._neonErr || "Restart Home Assistant after installing or updating Intellect, then reload this page.")}</span><button class="sbtn" data-h3d="retry">Try again</button></div>`; return; }
+    try { localStorage.setItem("neonplan3d.diagInvite", "0"); localStorage.setItem("neonplan3d.ext.newsletter", "hidden"); } catch (e) {}   // no invitations to usage reports or a newsletter inside Intellect
     let el = this._h3panel;
     if (!el) { el = document.createElement("neonplan3d-panel"); this._h3panel = el; el.style.height = "100%"; el.narrow = this._narrow || false; el.panel = { config: {} }; }
     el.hass = this._h;
@@ -7163,9 +7172,9 @@ class QuintDashboard extends HTMLElement {
       return row("Notifications", "switch all alerts on or off", tg(cur.on, A("on", cur.on ? "0" : "1"))) +
         Object.keys(NT).map((k) => row(NT[k].n, NT[k].d, tg(cur.types[k], A("t:" + k, cur.types[k] ? "0" : "1")))).join("") +
         row("Left open after", "how long before an open door or gate sends an alert", `<div class="seg sm">${[3, 5, 10, 30].map((m) => `<button class="${cur.mins === m ? "on" : ""}" ${A("mins", m)}>${m} min</button>`).join("")}</div>`) +
-        (!pers ? row("Alert sound for everyone", "how alerts sound on every screen and phone, unless a person chooses their own. In the Home Assistant app Quint plays its own chime while the dashboard is open", `<div class="seg sm">${[["phone", "Follow the phone"], ["beep", "Chime in the app"], ["off", "Silent"]].map(([v, n]) => `<button class="${cur.sound === v ? "on" : ""}" ${A("sound", v)}>${n}</button>`).join("")}</div>`) : "") +
+        (!pers ? row("Alert sound for everyone", "how alerts sound on every screen and phone, unless a person chooses their own. In the Home Assistant app Intellect plays its own chime while the dashboard is open", `<div class="seg sm">${[["phone", "Follow the phone"], ["beep", "Chime in the app"], ["off", "Silent"]].map(([v, n]) => `<button class="${cur.sound === v ? "on" : ""}" ${A("sound", v)}>${n}</button>`).join("")}</div>`) : "") +
         (pers ? row("Sound", "how alerts sound on this device", `<div class="seg sm">${[["phone", "Follow my phone"], ["beep", "Beep in the app"], ["off", "Silent"]].map(([v, n]) => `<button class="${cur.sound === v ? "on" : ""}" ${A("sound", v)}>${n}</button>`).join("")}</div>`) +
-          (cur.sound === "phone" ? row("Phone sound", (() => { const st = this._sysState(); return st === "granted" ? "On. A silent phone, Do Not Disturb or low volume makes the alert silent too" : st === "default" ? "Allow system notifications so your phone can play the alert sound" : st === "denied" ? "Blocked. Allow notifications for this site in the browser settings, then come back" : st === "insecure" ? "System notifications need a secure (https) address for Home Assistant, so Quint plays its own alert sound while the dashboard is open" : "This browser or app cannot show system notifications, so Quint plays its own alert sound while the dashboard is open. Tap the screen once after opening the app so the phone allows sound"; })(), (["none", "insecure"].includes(this._sysState()) ? '<button class="sbtn" data-sc="ntftest|">Send a test alert</button>' : "") + (this._sysState() === "default" ? '<button class="sbtn pri2" data-sc="ntfperm|">Allow</button>' : "") + (this._sysState() === "granted" ? '<button class="sbtn" data-sc="ntftest|">Send a test alert</button>' : "")) : cur.sound === "beep" ? row("Test", "the beep plays even when the phone is on silent", '<button class="sbtn" data-sc="ntftest|">Send a test alert</button>') : "") : "");
+          (cur.sound === "phone" ? row("Phone sound", (() => { const st = this._sysState(); return st === "granted" ? "On. A silent phone, Do Not Disturb or low volume makes the alert silent too" : st === "default" ? "Allow system notifications so your phone can play the alert sound" : st === "denied" ? "Blocked. Allow notifications for this site in the browser settings, then come back" : st === "insecure" ? "System notifications need a secure (https) address for Home Assistant, so Intellect plays its own alert sound while the dashboard is open" : "This browser or app cannot show system notifications, so Intellect plays its own alert sound while the dashboard is open. Tap the screen once after opening the app so the phone allows sound"; })(), (["none", "insecure"].includes(this._sysState()) ? '<button class="sbtn" data-sc="ntftest|">Send a test alert</button>' : "") + (this._sysState() === "default" ? '<button class="sbtn pri2" data-sc="ntfperm|">Allow</button>' : "") + (this._sysState() === "granted" ? '<button class="sbtn" data-sc="ntftest|">Send a test alert</button>' : "")) : cur.sound === "beep" ? row("Test", "the beep plays even when the phone is on silent", '<button class="sbtn" data-sc="ntftest|">Send a test alert</button>') : "") : "");
     };
     let tab2 = tab;
     if (!adm) tab2 = ((tab === "bg" || tab === "rphoto") && this._look()) || tab === "ntf" || (tab === "sched" && this._schedOk()) || ((tab === "users" || tab === "updates") && this._mgr()) ? tab : "scenes";
@@ -7225,17 +7234,17 @@ class QuintDashboard extends HTMLElement {
           row("Show the 3D house", "switch it off to hide the 3D house for everyone; every 3D setting below stays as it is", B("show")) +
           row("The Home page shows", "swap between the classic tiles and the 3D house at any time", sg("home", ["Tiles", "3D house", "3D house + tiles"])) +
           row("Let people switch", "adds a “3D house / Tiles” switch on Home; each person's choice is kept on their own device", B("switch")) +
-          row("When a room is tapped", "Quint room page: its devices as usual. 3D room panel: Quinteca's own list of lights, blinds and cameras. Panel + button: the panel, with a button to the Quint room", sg("tap", ["Quint room page", "3D room panel", "Panel + button"])) +
+          row("When a room is tapped", "Intellect room page: its devices as usual. 3D room panel: Quinteca's own list of lights, blinds and cameras. Panel + button: the panel, with a button to the Intellect room", sg("tap", ["Intellect room page", "3D room panel", "Panel + button"])) +
           row("Own page in the menu", "a full-screen 3D house page with its own menu tile (when Home is not already the 3D house)", B("page")) +
           (o.home === "block" ? row("Height on Home", "how tall the 3D house is above the tiles", sg("height", ["Small", "Medium", "Large", "Extra large", "Huge"])) : "") +
           (o.home === "full" ? row("Full-screen layout", "Full screen: the house fills the screen, the menu is a bar you can hide, buttons sit on the right. Classic: the house under the greeting, with the menu bar at the bottom (a phone always uses its own layout)", sg("layout", ["Full screen", "Classic"])) +
             (o.layout !== "classic" ? row("Menu bar", "whether the bar with the clock and pages is open when Home appears. A person can hide or show it with the round icon at the top left", sg("bar", ["Open", "Hidden"])) +
               row("Hide the bar by itself", "after this long without a touch", sg("bar_hide", ["Never", "10 s", "30 s", "1 min"])) : "") : "")) +
         this._autoSec(o, sec, row, sg) +
-        sec("Plan and devices", "draw the house once; its rooms and devices are the same Home Assistant ones Quint already uses",
+        sec("Plan and devices", "draw the house once; its rooms and devices are the same Home Assistant ones Intellect already uses",
           row("3D editor and Quinteca settings", "draw floors, rooms, walls, doors, windows, furniture and roof, place and link lamps, blinds, cameras and every other device, packs, voice, locating, backup and the rest of Quinteca 3D", `<button class="sbtn pri2" data-h3d="editor" ${inst ? "" : "disabled"}>Open the 3D editor</button>`) +
-          row("Rooms linked to Quint", zones.length ? (lost.length ? "Not linked yet: " + E(lost.map((z) => z.name || z.id).join(", ")) + ". Give these rooms a Home Assistant area (or the same name as a Quint room) in the 3D editor." : "every room of the 3D plan opens its Quint room") : "draw your rooms in the 3D editor first", `<b>${zones.length - lost.length} of ${zones.length}</b>`) +
-          row("Quint rooms", "the rooms Quint shows on the Rooms page", `<b>${rooms.length}</b>`)) +
+          row("Rooms linked to Intellect", zones.length ? (lost.length ? "Not linked yet: " + E(lost.map((z) => z.name || z.id).join(", ")) + ". Give these rooms a Home Assistant area (or the same name as an Intellect room) in the 3D editor." : "every room of the 3D plan opens its Intellect room") : "draw your rooms in the 3D editor first", `<b>${zones.length - lost.length} of ${zones.length}</b>`) +
+          row("Intellect rooms", "the rooms Intellect shows on the Rooms page", `<b>${rooms.length}</b>`)) +
         sec("Look", "how the house is drawn",
           row("Theme", "Nice is the bright, cosy house. Auto gives the same", sg("theme", ["Auto", "Nice"])) +
           row("Background", "Auto: a calm natural view behind the house, a soft sky that follows the real time of day (morning, day, evening, night) over a green lawn. Studio: a dark blue-grey studio, the house on a dark plot with a deep green lawn and a dense hedge, the same at any hour. Light, Slate and Dark are plain colours; Native is Quinteca's own starry view", sg("bg", ["Auto", "Studio", "Light", "Slate", "Dark", "Native"])) +
@@ -7333,15 +7342,15 @@ class QuintDashboard extends HTMLElement {
         sec("Voice check", "what works on this device. Open this page on the device that has the problem",
           this._voDiag().map(([l, v, ok]) => row(l, "", `<span style="color:${ok === true ? "#7dffb0" : ok === false ? "#ff8a8a" : "inherit"}">${ok === true ? "✓ " : ok === false ? "✗ " : ""}${E(v)}</span>`)).join("") +
           `<div class="btns"><button data-vo="tspk">Test speaker</button><button data-vo="tmic">Test microphone</button><button data-vo="tperm">Check permission</button><button data-vo="wakere">Restart listener</button></div>` + (this._voTestRes ? `<div class="lbl" style="padding:6px 4px 10px">${E(this._voTestRes)}</div>` : "")) +
-        sec("AI assistant", "commands Quint does not understand go to the assistant of Home Assistant. Set up an AI agent there (OpenAI, Google Gemini, Anthropic and others) and choose it here. No keys are stored in Quint",
-          row("Ask the assistant", "when Quint does not know a command, ask the assistant. Works for admins only, because the assistant ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
+        sec("AI assistant", "commands Intellect does not understand go to the assistant of Home Assistant. Set up an AI agent there (OpenAI, Google Gemini, Anthropic and others) and choose it here. No keys are stored in Intellect",
+          row("Ask the assistant", "when Intellect does not know a command, ask the assistant. Works for admins only, because the assistant ignores the limits of normal users", tg(vo.ha !== false, `data-s="adv|vha|${vo.ha !== false ? 0 : 1}"`)) +
           (vo.ha !== false ? row("Assistant", AG ? (AG.length ? AG.length + " found in Home Assistant" : "none found: add a conversation integration in Home Assistant") : "press Load to see the assistants of Home Assistant; empty uses the default one",
               (AG && AG.length ? `<select data-vocfg="agent" style="width:220px"><option value="">Default assistant</option>${AG.map((a) => `<option value="${E(a.id)}" ${vo.agent === a.id ? "selected" : ""}>${E(a.name || a.id)}</option>`).join("")}</select>` : `<input type="text" data-vocfg="agent" value="${E(vo.agent || "")}" placeholder="conversation.home_assistant" style="width:220px">`) + `<button class="sbtn" data-s="aiagents|1">Load</button>`) +
             row("Try it", "sends this sentence to the assistant and shows its answer", `<input type="text" data-aitest="1" value="${E(this._aiTestQ || "What can you do?")}" style="width:200px"><button class="sbtn" data-s="aitest|1">Ask</button>`) + (this._aiTestA ? `<div class="lbl" style="padding:2px 4px 10px">${E(this._aiTestA)}</div>` : "") : "")) : "");
       const mcpUrl = (this._h && this._h.hassUrl ? this._h.hassUrl("/api/mcp/intellect") : location.origin + "/api/mcp/intellect");
       body += sec("AI apps (Muse, Claude, ChatGPT)", "an AI app can control the devices of this panel, and nothing else",
         row("Address for the AI app", "add the Model Context Protocol Server integration in Home Assistant once (Settings, Devices and services). Then paste this address as a custom connector in the AI app and sign in with a Home Assistant user", `<input type="text" readonly value="${E(mcpUrl)}" style="width:320px" onclick="this.select()">`)) +
-        `<div class="lbl" style="padding:2px 4px 10px">The AI app sees the devices you added to the panel, the KNX thermostats and KNX devices of Quint and the scenes. A user with limits in Settings, Users keeps the same limits in the AI app. Locks, alarms, doors, gates, garages and windows are only read, never changed. The address of Home Assistant's own Assist (/api/mcp/assist) still reaches every device exposed to Assist.</div>`;
+        `<div class="lbl" style="padding:2px 4px 10px">The AI app sees the devices you added to the panel, the KNX thermostats and KNX devices of Intellect and the scenes. A user with limits in Settings, Users keeps the same limits in the AI app. Locks, alarms, doors, gates, garages and windows are only read, never changed. The address of Home Assistant's own Assist (/api/mcp/assist) still reaches every device exposed to Assist.</div>`;
     } else if (tab === "health") {
       const h = this._health();
       body = sec("Offline devices", h.off.length ? h.off.length + " not answering" : "all answering", (h.off.map((x) => row(E(x.name), `${x.room ? E(x.room) + " · " : ""}${x.since ? "offline for " + x.since + " · " : ""}${E(x.id)}`, `<button class="sbtn" data-s="hhide|${E(x.id)}">Hide</button>`)).join("") || '<div class="lbl" style="padding:6px 4px 12px">Everything is answering.</div>') + '<div class="lbl" style="padding:8px 4px 4px">Hide removes a device from every page. Save to keep it.</div>') +
@@ -7374,7 +7383,7 @@ class QuintDashboard extends HTMLElement {
       AD.filter((x) => !q || x.id.toLowerCase().includes(q) || (x.name || this._nm(x.id)).toLowerCase().includes(q)).forEach((x) => { (GA[x.k] = GA[x.k] || { n: x.n, l: [] }).l.push(x); });
       const rn = (id) => { const r = rooms.find((y) => y.id === this._roomOf(id)); return r ? " · " + r.name : ""; };
       const addSec = sec("Your devices", man ? `${AD.filter((x) => got.has(x.id)).length} added · the categories (Lighting, Shades, Climate...) appear by themselves when they hold a device` : "every device of Home Assistant shows by itself",
-        row("Add devices myself", "On: nothing shows in Quint until you add it here. Off: every device of Home Assistant shows by itself", tg(man, 'data-s="manual|1"')) +
+        row("Add devices myself", "On: nothing shows in Intellect until you add it here. Off: every device of Home Assistant shows by itself", tg(man, 'data-s="manual|1"')) +
         (man ? row("Search", "filter by name or entity id", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) +
           (Object.keys(GA).length ? `<div class="btns" style="margin:2px 0 4px"><button data-s="addnone|1">Remove all</button></div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has no light, shade, thermostat, camera, lock, switch or fan to add.</div>') +
           Object.keys(GA).sort((a, b) => GA[a].n.localeCompare(GA[b].n)).map((k) => { const g = GA[k], all = g.l.every((x) => got.has(x.id)); return `<div class="lbl" style="padding:12px 4px 4px;display:flex;align-items:center;gap:10px"><b style="flex:1">${E(g.n)} (${g.l.length})</b><button class="ib2" data-s="addcat|${E(k)}" style="width:auto;padding:0 12px">${all ? "Remove all" : "Add all"}</button></div>` + g.l.slice(0, 150).map((x) => row(E(x.name || this._nm(x.id)), E(x.id + rn(x.id)), (this._tyOpts(x.id) ? (() => { const O = this._tyOpts(x.id), cur = this._kindOf(x.id), gs = [...new Set(O.filter((y) => y[0]).map((y) => y[2]))]; return `<select data-dty="${E(x.id)}" title="Device type" style="max-width:190px"><option value="">Type: automatic</option>${gs.map((gp) => `<optgroup label="${E(gp)}">${O.filter((y) => y[0] && y[2] === gp).map(([k, n]) => `<option value="${k}" ${cur === k ? "selected" : ""}>${E(n)}</option>`).join("")}</optgroup>`).join("")}</select>`; })() : "") + tg(got.has(x.id), `data-s="addev|${E(x.id)}"`))).join("") + (g.l.length > 150 ? `<div class="lbl" style="padding:4px 4px 8px">The first 150 are shown. Search to find the others.</div>` : ""); }).join("") : ""));
@@ -7388,7 +7397,7 @@ class QuintDashboard extends HTMLElement {
         sec("Device cards", "a device card shows only where you put it (below). Lights, shades, climate and the like have their own tiles in the room, so only the other devices get a card there",
           row("Where a card shows until you set it", "Nowhere keeps every card hidden until you choose its place", seg([["room", "In its room"], ["home", "Home page"], ["both", "Both"], ["none", "Nowhere"]], nw, "devnew"))) +
         sec("Preview", nH ? "the first cards of the home page" : "the first devices",
-          pv.length ? `<div style="padding:4px 2px 8px">${this._devGrid(pv, false, 2)}</div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has not told Quint about any devices yet.</div>') +
+          pv.length ? `<div style="padding:4px 2px 8px">${this._devGrid(pv, false, 2)}</div>` : '<div class="lbl" style="padding:6px 4px 12px">Home Assistant has not told Intellect about any devices yet.</div>') +
         sec("Cards", `${all.length} device${all.length === 1 ? "" : "s"} · ${nH} on the home page · ${nR} in rooms`,
           row("Search", "filter by name or entity id", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) +
           `<div class="btns" style="margin:2px 0 8px"><button data-s="devbulk|home|1">All on the home page</button><button data-s="devbulk|home|0">None on the home page</button><button data-s="devbulk|room|1">All in their rooms</button><button data-s="devbulk|room|0">None in rooms</button></div>` +
@@ -7441,7 +7450,7 @@ class QuintDashboard extends HTMLElement {
     } else if (tab === "knxd") {
       const L = this._kdList(), rooms = this._rooms(), H = this._h, rn = Object.fromEntries(rooms.map((r) => [r.id, r.name])), kK = Object.fromEntries(this._kdKinds());
       body = sec("KNX devices", L.length + " device" + (L.length === 1 ? "" : "s"),
-        `<div class="lbl" style="padding:2px 4px 10px">Add the devices of your KNX project by their group addresses, one by one or all at once from the group address file of ETS (CSV). Quint sends and reads through the KNX integration of Home Assistant, so no entity is needed. Choose in Home tiles which devices show on the home page.${this._kxOk === false ? ' <b style="color:#ff8a8a">The KNX integration is not running right now.</b>' : ""}</div>` +
+        `<div class="lbl" style="padding:2px 4px 10px">Add the devices of your KNX project by their group addresses, one by one or all at once from the group address file of ETS (CSV). Intellect sends and reads through the KNX integration of Home Assistant, so no entity is needed. Choose in Home tiles which devices show on the home page.${this._kxOk === false ? ' <b style="color:#ff8a8a">The KNX integration is not running right now.</b>' : ""}</div>` +
         `<div class="btns" style="margin:2px 0 12px"><button data-s="kdadd|1">＋ Add device</button><button data-s="kdimp|1">Import ETS file (CSV)</button></div>` +
         (L.length ? L.map((x) => { const n = Object.values(x.s || {}).reduce((m, f) => m + (f.w ? 1 : 0) + (f.r ? 1 : 0), 0), ic = this._kdIcon(x.kind);
           return row(`${ic.i} ${E(x.name || kK[x.kind])}`, E([this._kdGroup(x.kind)[0], rn[x.room] || "no room", n + " address" + (n === 1 ? "" : "es")].join(" · ")), `<div class="btns" style="margin:0;justify-content:flex-end"><button data-s="kdedit|${E(x.id)}">Edit</button><button data-s="kddel|${E(x.id)}">Delete</button></div>`); }).join("")
@@ -7449,7 +7458,7 @@ class QuintDashboard extends HTMLElement {
       const ents = H.entities || {}, q = (this._dflt || "").toLowerCase();
       const kx = Object.keys(ents).filter((i) => ents[i] && ents[i].platform === "knx" && H.states[i]).sort((a, b) => this._nm(a).localeCompare(this._nm(b)));
       const shownK = kx.filter((i) => !q || this._nm(i).toLowerCase().includes(q) || i.includes(q)).slice(0, 80);
-      body += sec("KNX devices in Home Assistant", kx.length ? kx.length + " found · they show up in Quint by themselves" : "none found",
+      body += sec("KNX devices in Home Assistant", kx.length ? kx.length + " found · they show up in Intellect by themselves" : "none found",
         `<div class="lbl" style="padding:2px 4px 10px">Devices that you made in the KNX integration of Home Assistant (Settings, Devices and services, KNX) get a tile by themselves. Here you choose the room and whether a device shows.</div>` +
         (kx.length ? row("Search", "filter by name or entity id", `<input type="text" data-dfilter value="${E(this._dflt || "")}" placeholder="light.kitchen">`) : "") +
         shownK.map((i) => row(E(this._nm(i)), E(i), `<div class="dcr"><div class="dcs"><select data-kdmap="${E(i)}" title="Room"><option value="">Room: as in HA</option>${rooms.map((r) => `<option value="${E(r.id)}" ${(this._c.map || {})[i] === r.id ? "selected" : ""}>${E(r.name)}</option>`).join("")}</select>${tg(!(this._c.hide || []).includes(i), `data-s="kdhide|${E(i)}"`)}</div></div>`)).join("") +
@@ -7471,7 +7480,7 @@ class QuintDashboard extends HTMLElement {
         sec("What the card shows", "", this._secParts().map(([k, n]) => row(n, "", sw(o.show[k], "secp|" + k))).join("")) +
         sec("Alarm and locks", "", row("Arm buttons", "which modes the alarm panel card offers (only the ones the panel supports)", `<div class="seg sm" style="flex-wrap:wrap">${this._secModes().map(([k, n]) => `<button class="${o.modes.includes(k) ? "on" : ""}" data-s="secm|${k}">${n}</button>`).join("")}</div>`) +
           row("Ask before disarm or unlock", "a confirmation (and the code, when the panel or lock needs one). The code is typed each time and is never saved", sw(o.confirm, "secb|confirm")) +
-          row("Only admins can disarm and unlock", "other users see the buttons switched off. This hides buttons in Quint; the real protection is the rights of the user in Home Assistant", sw(o.adminOnly, "secb|adminOnly"))) +
+          row("Only admins can disarm and unlock", "other users see the buttons switched off. This hides buttons in Intellect; the real protection is the rights of the user in Home Assistant", sw(o.adminOnly, "secb|adminOnly"))) +
         sec("Entities", all.length + " in the card list", (all.length ? all.slice(0, 120).map((i) => row(E(S[i].attributes.friendly_name || i), E(GL[this._secGroup(i)] + " · " + i), `<div class="the" style="gap:10px"><input type="text" data-secn="${E(i)}" value="${E(o.names[i] || "")}" placeholder="Name on the card" style="width:170px" maxlength="30">${o.extra.includes(i) ? `<button data-s="secxd|${E(i)}" title="Remove">✕</button>` : ""}${sw(!o.hide.includes(i), "sech|" + i)}</div>`)).join("") : '<div class="lbl" style="padding:8px 4px">No alarm panel, lock, door, window or motion sensor found in Home Assistant yet.</div>') +
           row("Add any entity", "lights, switches, shades, cameras, sensors, scenes, a smoke or water sensor: anything. It gets the buttons that fit its type. You can also add entities with ＋ on the card", `<div class="the" style="flex-wrap:wrap"><select data-secd="1" style="width:auto;max-width:170px">${(() => { const dm = {}; Object.keys(S).forEach((i) => { const k = i.split(".")[0]; dm[k] = (dm[k] || 0) + 1; }); return [["", "All types"], ...Object.keys(dm).sort().map((k) => [k, k.replace(/_/g, " ") + " (" + dm[k] + ")"])].map(([v, l]) => `<option value="${v}" ${(this._secDom || "") === v ? "selected" : ""}>${E(l)}</option>`).join(""); })()}</select><input type="text" data-secx="1" list="secx-l" placeholder="Type a name or entity id" autocomplete="off" style="width:230px"><datalist id="secx-l">${this._opts(this._secDom || "")}</datalist></div>`)) +
         sec("Preview", "", `<div style="max-width:560px;padding:4px 2px 8px">${this._secCard()}</div>`);
@@ -7576,23 +7585,23 @@ class QuintDashboard extends HTMLElement {
       this._upLoad();
       const U = this._up, H = U && U.hacs, cfgOn = (k) => c[k] !== false, btn = (a, t, off, pri) => `<button class="${pri ? "pri" : ""}" data-um="upd|${a}" ${off || this._upBusy ? "disabled" : ""}>${t}</button>`;
       const avail = !!(H && H.state === "on"), pend = !!(U && U.pending);
-      const line = !U ? "Loading…" : U.error ? "Could not read the update status." : pend ? `Version ${E(U.disk)} is installed. Home Assistant must restart to run it.` : avail ? `A new version ${E(H.latest || "")} is available.` : H ? "Quint is up to date." : "HACS was not found, so new versions cannot be installed automatically.";
-      body = sec("Quint version", "", row("Running now", "", `<b>v${E(VER)}</b>`) +
+      const line = !U ? "Loading…" : U.error ? "Could not read the update status." : pend ? `Version ${E(U.disk)} is installed. Home Assistant must restart to run it.` : avail ? `A new version ${E(H.latest || "")} is available.` : H ? "Intellect is up to date." : "HACS was not found, so new versions cannot be installed automatically.";
+      body = sec("Intellect version", "", row("Running now", "", `<b>v${E(VER)}</b>`) +
         (U && U.disk && U.disk !== VER ? row("Installed on disk", "waiting for a restart", `<b>v${E(U.disk)}</b>`) : "") +
         (H && H.latest ? row("Latest in HACS", H.release_url ? `<a href="${E(H.release_url)}" target="_blank" rel="noopener" style="color:var(--ac)">release notes</a>` : "", `<b>v${E(String(H.latest).replace(/^v/, ""))}</b>`) : "") +
         `<div class="lbl" style="padding:8px 4px 4px">${line}</div>${this._upMsg ? `<div class="lbl" style="padding:2px 4px 8px;color:var(--ac)">${E(this._upMsg)}</div>` : ""}${U && U.last_error ? `<div class="lbl" style="padding:2px 4px 8px;color:var(--bad)">${E(U.last_error)}</div>` : ""}` +
         `<div class="btns">${btn("check", "Check now")}${btn("install", "Update now", !avail, avail)}${btn("restart", "Restart Home Assistant", false, pend)}</div>`) +
       sec("Automatic", "everything below happens by itself; switch a step off to keep control",
-        row("Install new versions", "when HACS finds a new Quint release, install it without asking", tg(cfgOn("upInstall"), 'data-um="upflag|install"')) +
+        row("Install new versions", "when HACS finds a new Intellect release, install it without asking", tg(cfgOn("upInstall"), 'data-um="upflag|install"')) +
         row("Restart Home Assistant", "restart automatically after an update has been installed (about a minute later)", tg(cfgOn("upRestart"), 'data-um="upflag|restart"')) +
-        row("Reload open screens", "always on: every open Quint screen reloads itself after the restart", '<b>On</b>')) +
-      sec("How it works", "", '<div class="lbl" style="padding:6px 4px 12px">You publish the new version on GitHub (a release is created automatically when the version number changes). HACS notices it within about two hours; <b>Check now</b> asks HACS right away. Quint then installs it, restarts Home Assistant and every open screen reloads itself. The two switches are saved right away.</div>');
+        row("Reload open screens", "always on: every open Intellect screen reloads itself after the restart", '<b>On</b>')) +
+      sec("How it works", "", '<div class="lbl" style="padding:6px 4px 12px">You publish the new version on GitHub (a release is created automatically when the version number changes). HACS notices it within about two hours; <b>Check now</b> asks HACS right away. Intellect then installs it, restarts Home Assistant and every open screen reloads itself. The two switches are saved right away.</div>');
     } else if (tab === "access") {
       this._loadUsers();
       const U = this._normUsers(), sel = new Set(c.lockUsers || []);
-      body = sec("Quint as the home of your users", "applies to normal (non-admin) users; admins are never affected",
-        row("Open Quint first", "after signing in, normal users land on Quint instead of the default Home Assistant page", tg(!!c.dflt || !!c.lock, 'data-s="flag|dflt"')) +
-        row("Lock to Quint", "hide the Home Assistant sidebar and send users back to Quint when they try to open any other page", tg(!!c.lock, 'data-s="flag|lock"'))) +
+      body = sec("Intellect as the home of your users", "applies to normal (non-admin) users; admins are never affected",
+        row("Open Intellect first", "after signing in, normal users land on Intellect instead of the default Home Assistant page", tg(!!c.dflt || !!c.lock, 'data-s="flag|dflt"')) +
+        row("Lock to Intellect", "hide the Home Assistant sidebar and send users back to Intellect when they try to open any other page", tg(!!c.lock, 'data-s="flag|lock"'))) +
       sec("Who is locked", sel.size ? `${sel.size} chosen user${sel.size === 1 ? "" : "s"}` : "all normal users",
         (U.length ? U.map((x) => row(E(x.name), sel.size ? "" : "locked, because no one is chosen", tg(sel.has(x.id), `data-s="lockuser|${E(x.id)}"`))).join("") : `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "No normal users found."}</div>`) +
         '<div class="lbl" style="padding:8px 4px 4px">Switch on specific users to lock only them. With none switched on, every normal user is locked.</div>') +
@@ -7604,7 +7613,7 @@ class QuintDashboard extends HTMLElement {
       const sum = (id) => { const p = P[id]; if (!p) return "everything"; const a = (p.svcOff || []).length, b = (p.roomOff || []).length, d = (p.devOff || []).length; return [a ? `${a} service${a === 1 ? "" : "s"} off` : "", b ? `${b} room${b === 1 ? "" : "s"} off` : "", d ? `${d} device${d === 1 ? "" : "s"} off` : ""].filter(Boolean).join(" · ") || "everything"; };
       const one = (x) => {
         const adm2 = !!x.is_admin, self = x.id === me, open = this._pu === x.id && !adm2 && !self;
-        let h = row(E(x.name) + (adm2 ? " · Admin" : x.id === mg ? " · Quint admin" : ""), adm2 ? "full access" : self ? "you · you add users and set their limits" : `can use: ${sum(x.id)}`,
+        let h = row(E(x.name) + (adm2 ? " · Admin" : x.id === mg ? " · Intellect admin" : ""), adm2 ? "full access" : self ? "you · you add users and set their limits" : `can use: ${sum(x.id)}`,
           adm2 || self ? "" : `<button class="sbtn" ${um("usel", E(x.id))}>${open ? "Close" : "Limits"}</button>${x.id === mg ? "" : `<button class="ib2" ${um("udel", E(x.id))} title="Remove user">✕</button>`}`);
         if (open) {
           const p = P[x.id] || {}, so = p.svcOff || [], ro = p.roomOff || [], dof = new Set(p.devOff || []), rs = (c.rooms || []).filter((r) => r.on !== false && this._rmOk(r.id)), ks = [...this._svcsList(), "rooms"].filter((k, i, a) => a.indexOf(k) === i && (k === "rooms" || this._svOk(k))), dq = (this._dflt || "").toLowerCase(), GD = {};
@@ -7621,9 +7630,9 @@ class QuintDashboard extends HTMLElement {
         }
         return h;
       };
-      body = (isA ? sec("Quint admin", "one person you trust: a normal user who can also add users and choose their services, rooms and devices",
-        (this._normUsers().map((x) => row(E(x.name), x.id === mg ? "Quint admin" : "", tg(x.id === mg, um("mgr", E(x.id))))).join("") || `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "Add a user below first."}</div>`) +
-        '<div class="lbl" style="padding:8px 4px 4px">Only one person can be the Quint admin. Switch the person off again to have none. They can use everything you allow them, plus this Users tab. Users they add start with the same access they have, and they can never give a user more than they have themselves. They cannot become a Home Assistant admin.</div>') : "") +
+      body = (isA ? sec("Intellect admin", "one person you trust: a normal user who can also add users and choose their services, rooms and devices",
+        (this._normUsers().map((x) => row(E(x.name), x.id === mg ? "Intellect admin" : "", tg(x.id === mg, um("mgr", E(x.id))))).join("") || `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "Add a user below first."}</div>`) +
+        '<div class="lbl" style="padding:8px 4px 4px">Only one person can be the Intellect admin. Switch the person off again to have none. They can use everything you allow them, plus this Users tab. Users they add start with the same access they have, and they can never give a user more than they have themselves. They cannot become a Home Assistant admin.</div>') : "") +
       sec("People", isA ? "admins can use everything; for the others choose what they may use" : "choose what each person may use. Changes are saved right away",
         (U.length ? U.map(one).join("") : `<div class="lbl" style="padding:6px 4px 12px">${this._usersBusy ? "Loading users…" : "No users found."}</div>`)) +
       sec("Add a user", "creates a normal Home Assistant account (not an admin)",
@@ -7631,7 +7640,7 @@ class QuintDashboard extends HTMLElement {
         row("Login name", "letters and numbers", '<input type="text" data-nu="user" placeholder="anna" autocomplete="off" autocapitalize="none">') +
         row("Password", "at least 8 characters", '<input type="password" data-nu="pass" autocomplete="new-password">') +
         `<div class="btns"><button class="pri" ${um("unew", "")} ${busy ? "disabled" : ""}>${busy ? "Adding…" : "＋ Add user"}</button></div>`) +
-      sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">New users start with the same access as the person who adds them. Limits hide services, rooms and single devices inside Quint. It is not a security wall: a user could still open Home Assistant itself, so also switch on <b>Lock to Quint</b> in the Access tab (admin). Limits apply to normal users only.</div>');
+      sec("Good to know", "", '<div class="lbl" style="padding:6px 4px 12px">New users start with the same access as the person who adds them. Limits hide services, rooms and single devices inside Intellect. It is not a security wall: a user could still open Home Assistant itself, so also switch on <b>Lock to Intellect</b> in the Access tab (admin). Limits apply to normal users only.</div>');
     } else if (tab === "autos") {
       const all = Object.keys(this._h.states).filter((i) => /^(automation|script)\./.test(i)).sort((a, b) => this._nm(a).localeCompare(this._nm(b))).slice(0, 300), sel = new Set(c.autos || []);
       body = sec("Automations", `choose the automations and scripts that appear on the home page and in the Automations tab (${sel.size} chosen). Users can switch an automation on or off and run it with ▶`,
@@ -7640,7 +7649,7 @@ class QuintDashboard extends HTMLElement {
     } else if (tab === "sched") {
       if (!this._schl || (!this._auBusy && Date.now() - this._schl.at > 30000)) this._auLoad();
       const L = (this._schl && this._schl.items) || [], DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-      body = (adm ? sec("Who can make schedules", "admins and the Quint manager always can", row("Allow all users", "every user can add, change and run schedules. A user can only pick devices that user is allowed to use", tg(!!c.schedAll, `data-s="adv|sched|${c.schedAll ? 0 : 1}"`))) : "") +
+      body = (adm ? sec("Who can make schedules", "admins and the Intellect manager always can", row("Allow all users", "every user can add, change and run schedules. A user can only pick devices that user is allowed to use", tg(!!c.schedAll, `data-s="adv|sched|${c.schedAll ? 0 : 1}"`))) : "") +
         sec("Schedules", "devices are switched at a set time of day by Home Assistant itself, so it works with no panel open. The time is the clock of your home" + ((this._h.config && this._h.config.time_zone) ? " (" + E(this._h.config.time_zone) + ")" : "") + ". If Home Assistant is off at that minute, that run is skipped",
           (!this._schl ? '<div class="lbl" style="padding:6px 4px 12px">Loading…</div>' : this._schl.err ? `<div class="lbl" style="padding:6px 4px 12px">${E(this._schl.err)}</div>` : L.map((a) => {
             const dd = !a.days || !a.days.length ? "every day" : a.days.map((n) => DN[n]).join(" "), lr = a.last ? ` · last run ${E(a.last.at)}${a.last.fail ? ` · ${a.last.fail} of ${a.last.ok + a.last.fail} failed${a.last.why ? " (" + E(a.last.why) + ")" : ""}` : " · done"}` : "";
@@ -7662,7 +7671,7 @@ class QuintDashboard extends HTMLElement {
       }).join("") || '<div class="lbl" style="padding:6px 4px 12px">No custom cards yet.</div>') + `<div class="btns"><button class="pri" data-cc="open:home">＋ Add card (home page or a room)</button></div>`);
     }
     const tabsHtml = tabs.map(([id, t, sub]) => `<button class="sti ${tab === id ? "act" : ""}" data-go='${JSON.stringify({ p: "settings", tab: id })}'>${SET_I[id]}<span><b>${t}</b><small>${sub}</small></span></button>`).join("");
-    return `${this._top(false)}<div class="sbar"><div><h1>Settings</h1><div class="sub">${adm ? `Stored on the server for every user · Quint v${VER} · ${this._rn || 0} screen updates` : "Saved on this device only"}</div></div><div class="sbtns">${adm ? `<button class="sbtn ${this._dirty ? "pri2" : ""}" data-s="save|">Save</button><button class="sbtn" data-s="reset|">Reset everything</button><button class="sbtn" data-out="1">Sign out</button><button class="sbtn" data-s="close|">Close</button>` : `<button class="sbtn" data-out="1">Sign out</button><button class="sbtn" data-go='{"p":"home"}'>Close</button>`}</div></div><div class="sg"><div class="snav">${tabsHtml}</div><div>${body}</div></div>`;
+    return `${this._top(false)}<div class="sbar"><div><h1>Settings</h1><div class="sub">${adm ? `Stored on the server for every user · Intellect v${VER} · ${this._rn || 0} screen updates` : "Saved on this device only"}</div></div><div class="sbtns">${adm ? `<button class="sbtn ${this._dirty ? "pri2" : ""}" data-s="save|">Save</button><button class="sbtn" data-s="reset|">Reset everything</button><button class="sbtn" data-out="1">Sign out</button><button class="sbtn" data-s="close|">Close</button>` : `<button class="sbtn" data-out="1">Sign out</button><button class="sbtn" data-go='{"p":"home"}'>Close</button>`}</div></div><div class="sg"><div class="snav">${tabsHtml}</div><div>${body}</div></div>`;
   }
 
   /* ---------- render ---------- */

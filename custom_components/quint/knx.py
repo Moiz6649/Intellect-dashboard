@@ -1,9 +1,9 @@
 """Own thermostats from KNX group addresses (like an ABB EAE room temperature controller).
 
-Quint reads and writes group addresses through the Home Assistant KNX integration:
+Intellect reads and writes group addresses through the Home Assistant KNX integration:
   - writing: the knx.send service
   - reading: the knx.event_register service (so telegrams of the group address are decoded and sent
-    as knx_event) and knx.read (asks the devices for their value when Quint starts or settings change)
+    as knx_event) and knx.read (asks the devices for their value when Intellect starts or settings change)
 Anything that has no group address can use a Home Assistant entity instead.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ FUNCS = {
     "lock": ("bool", True), "boost": ("bool", True),
     # the fan by 1-bit addresses (fan coil actuators with one switch object for every speed)
     "fan_on": ("bool", True), "fan_auto": ("bool", True), "fan_1": ("bool", True), "fan_2": ("bool", True), "fan_3": ("bool", True),
-    # the valve command: Quint opens and closes the valve by itself around the setpoint
+    # the valve command: Intellect opens and closes the valve by itself around the setpoint
     "vcmd": ("bool", True), "vcmd2": ("bool", True),
 }
 
@@ -102,7 +102,7 @@ def fauto_level(demand, cur, n):
 
 
 def fan_speeds(t) -> list:
-    """The fan speeds Quint can switch for the auto fan: the 1-bit speeds 1 to 3 (or, with only a 1 byte fan address, an address to switch the fan off with)."""
+    """The fan speeds Intellect can switch for the auto fan: the 1-bit speeds 1 to 3 (or, with only a 1 byte fan address, an address to switch the fan off with)."""
     sl = t.get("s") or {}
     bits = [f for f in ("fan_1", "fan_2", "fan_3") if is_ga((sl.get(f) or {}).get("w"))]
     if bits:
@@ -178,17 +178,17 @@ def clean_kt(raw) -> list:
             except (KeyError, TypeError, ValueError):
                 pass
         if t.get("spOwn") is True:
-            item["spOwn"] = True    # the setpoint is kept by Quint itself, no KNX address needed
+            item["spOwn"] = True    # the setpoint is kept by Intellect itself, no KNX address needed
             try:
                 item["sp"] = max(-40.0, min(100.0, float(t["sp"])))
             except (KeyError, TypeError, ValueError):
                 pass
         if t.get("onOwn") is True:
-            item["onOwn"] = True    # the on / off state is kept by Quint itself, no KNX address needed
+            item["onOwn"] = True    # the on / off state is kept by Intellect itself, no KNX address needed
             if t.get("on") is False:
                 item["on"] = False
         if t.get("fanAuto") is True:
-            item["fanAuto"] = True   # the auto fan is done by Quint: the speed follows how far the room is from the setpoint
+            item["fanAuto"] = True   # the auto fan is done by Intellect: the speed follows how far the room is from the setpoint
             if t.get("fa") is True:
                 item["fa"] = True    # and it is on now
         if t.get("fanOn") in FAN_BITS or t.get("fanOn") == "last":
@@ -442,7 +442,7 @@ class QuintKnx:
             try:
                 await self._hass.services.async_call("knx", "event_register", data, blocking=True)
             except Exception as err:  # the KNX integration may not be ready yet
-                _LOG.warning("Quint: could not follow %s: %s", gas, err)
+                _LOG.warning("Intellect: could not follow %s: %s", gas, err)
         if self._hass.services.has_service("knx", "read"):
             if self._reader is not None and not self._reader.done():
                 self._reader.cancel()
@@ -454,7 +454,7 @@ class QuintKnx:
             try:
                 await self._hass.services.async_call("knx", "read", {"address": gas[i:i + READ_CHUNK]}, blocking=False)
             except Exception as err:
-                _LOG.debug("Quint: knx.read failed: %s", err)
+                _LOG.debug("Intellect: knx.read failed: %s", err)
             if i + READ_CHUNK < len(gas):
                 await asyncio.sleep(READ_PAUSE)
 
@@ -612,7 +612,7 @@ class QuintKnx:
                     await self.async_send(fo["w"], "bool", 0)
         except Exception as err:  # noqa: BLE001
             self._falvl.pop(t["id"], None)   # try again at the next value
-            _LOG.warning("Quint: the auto fan of %s could not be switched: %s", name, err)
+            _LOG.warning("Intellect: the auto fan of %s could not be switched: %s", name, err)
 
     async def async_valve(self, t: dict) -> None:
         """Open or close the valve (or the two valves of a fan coil) of one thermostat around its setpoint."""
@@ -661,7 +661,7 @@ class QuintKnx:
             try:
                 await self.async_send(ga, ((t.get("s") or {}).get("target") or {}).get("t", "temp"), v)
             except Exception as err:  # noqa: BLE001
-                _LOG.warning("Quint: the setpoint of %s could not be sent to KNX: %s", t.get("name") or tid, err)
+                _LOG.warning("Intellect: the setpoint of %s could not be sent to KNX: %s", t.get("name") or tid, err)
         if tid in self._ctl:
             self._hass.async_create_task(self._valve_fan(self._ctl[tid]))
         elif tid in self._fa_t:
@@ -677,7 +677,7 @@ class QuintKnx:
         lo, hi = sp_limits(t)
         v = round(max(lo, min(hi, float(value))), 2)
         if abs(v - self._sp.get(tid, sp_of(t))) < 0.01:
-            return    # the same value (also what Quint itself just sent)
+            return    # the same value (also what Intellect itself just sent)
         t["sp"] = v
         await self._store.async_save(cfg)
         self._sp[tid] = v
@@ -743,7 +743,7 @@ class QuintKnx:
                 if f in VALVES:
                     self._vstate[(t.get("id"), f)] = False
             except Exception as err:  # noqa: BLE001
-                _LOG.warning("Quint: %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
+                _LOG.warning("Intellect: %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
 
     def note_fan(self, tid: str, fn: str) -> None:
         """Remember the fan speed that was switched on last."""
@@ -780,7 +780,7 @@ class QuintKnx:
             elif is_ga(byte.get("w")):
                 await self.async_send(byte["w"], byte.get("t") if byte.get("t") in ("u8", "percent") else "u8", 1)   # the 1 byte fan: 1 = speed 1 (0 is Auto)
         except Exception as err:  # noqa: BLE001
-            _LOG.warning("Quint: the fan of %s could not be started: %s", t.get("name") or t.get("id"), err)
+            _LOG.warning("Intellect: the fan of %s could not be started: %s", t.get("name") or t.get("id"), err)
 
     async def async_fan_exclusive(self, t: dict, fn: str) -> None:
         """A fan speed was switched on: the other speeds of that fan are switched off (only one speed runs at a time)."""
@@ -794,7 +794,7 @@ class QuintKnx:
             try:
                 await self.async_send(o["w"], "bool", 0)
             except Exception as err:  # noqa: BLE001
-                _LOG.warning("Quint: fan speed %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
+                _LOG.warning("Intellect: fan speed %s of %s could not be switched off: %s", f, t.get("name") or t.get("id"), err)
 
     async def _valve_set(self, t: dict, fn: str, want) -> None:
         if want is None:
@@ -812,7 +812,7 @@ class QuintKnx:
             await self.async_send(vc["w"], "bool", 1 if want else 0)
         except Exception as err:  # noqa: BLE001 - KNX not ready: try again at the next value
             self._vstate[key] = prev
-            _LOG.warning("Quint: valve of %s could not be switched: %s", t.get("name") or t["id"], err)
+            _LOG.warning("Intellect: valve of %s could not be switched: %s", t.get("name") or t["id"], err)
 
     async def async_send_many(self, items: list) -> dict:
         """Group command: items are (group address, type, value). Every value is checked first; the writes then go out in the
@@ -840,7 +840,7 @@ class QuintKnx:
                 try:
                     await self.async_send(ga, t, value)
                 except HomeAssistantError as err:
-                    _LOG.warning("Quint group command: %s could not be written: %s", ga, err)
+                    _LOG.warning("Intellect group command: %s could not be written: %s", ga, err)
                 await asyncio.sleep(SEND_PAUSE)
 
     async def async_send(self, ga: str, t: str, value) -> dict:

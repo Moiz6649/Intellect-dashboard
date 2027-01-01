@@ -1,4 +1,4 @@
-"""Helpers for Quint Dashboard (no Home Assistant imports, so they are easy to test)."""
+"""Helpers for Intellect Dashboard (no Home Assistant imports, so they are easy to test)."""
 from __future__ import annotations
 
 import re
@@ -40,9 +40,9 @@ def clean_perms(raw: object, keep: dict | None = None, protect: str = "") -> dic
     """Validate the per-user limits {user_id: {"svcOff": [...], "roomOff": [...], "devOff": [...]}}.
 
     Unknown shapes are dropped. Entries with nothing switched off are removed.
-    The entry of `protect` (a user id, the Quint admin) is always taken from `keep`, so nobody
+    The entry of `protect` (a user id, the Intellect admin) is always taken from `keep`, so nobody
     can change their own limits, and every other user gets at least the limits of that person:
-    nobody can be given more than the Quint admin has.
+    nobody can be given more than the Intellect admin has.
     """
     floor = keep.get(protect) if protect and isinstance(keep, dict) and isinstance(keep.get(protect), dict) else {}
     out: dict = {}
@@ -70,7 +70,7 @@ PERM_KEYS = ("svcOff", "roomOff", "devOff")
 
 
 def inherit_perms(keep: dict | None, manager: str, new_id: str) -> dict:
-    """The limits of a user the Quint admin has just made: the same as the Quint admin has."""
+    """The limits of a user the Intellect admin has just made: the same as the Intellect admin has."""
     own = keep.get(manager) if isinstance(keep, dict) and isinstance(keep.get(manager), dict) else None
     out = dict(keep) if isinstance(keep, dict) else {}
     if own:
@@ -93,7 +93,7 @@ def valid_new_user(name: object, username: object, password: object) -> str:
 
 
 # ---------- thermostat: which entity does which function ----------
-# set: functions Quint can change through their entity; read: functions that only show a value
+# set: functions Intellect can change through their entity; read: functions that only show a value
 THERMO_NUM = ("target", "shift", "low", "high", "comfort", "standby", "eco", "frost", "hum_target")
 THERMO_SEL = ("mode", "preset", "fan", "swing")
 THERMO_SWITCH = ("power", "lock", "ecosw")

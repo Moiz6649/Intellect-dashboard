@@ -1,14 +1,14 @@
-"""NeonPlan 3D inside Quint.
+"""NeonPlan 3D inside Intellect.
 
-Quint carries a copy of the MIT-licensed NeonPlan 3D integration by Mastershort (see neon3d/LICENSE and
+Intellect carries a copy of the MIT-licensed NeonPlan 3D integration by Mastershort (see neon3d/LICENSE and
 https://github.com/Mastershort/neonplan3d): the plan editor, the live 3D house, voice, locating and the rest.
-This module is the only glue: it starts that backend from Quint's own config entry, so one HACS install gives
-the whole 3D house and no sidebar page of NeonPlan's own is added (Quint shows the house on its Home page and
+This module is the only glue: it starts that backend from Intellect's own config entry, so one HACS install gives
+the whole 3D house and no sidebar page of NeonPlan's own is added (Intellect shows the house on its Home page and
 its editor in Settings).
 
-If the NeonPlan 3D integration is also installed on its own, Quint leaves everything to it (one plan, one
+If the NeonPlan 3D integration is also installed on its own, Intellect leaves everything to it (one plan, one
 backend) and only uses its card. Anything that goes wrong here is caught and reported to the panel; it can
-never stop Quint itself from loading.
+never stop Intellect itself from loading.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ BUILTIN = Path(__file__).parent / "neon3d" / "builtin"
 
 
 def _read_builtin() -> list[str]:
-    """The furniture packs that come with Quint (signed with Quint's key), as file texts."""
+    """The furniture packs that come with Intellect (signed with Intellect's key), as file texts."""
     try:
         return [f.read_text(encoding="utf-8") for f in sorted(BUILTIN.glob("*.json"))]
     except OSError:
@@ -43,7 +43,7 @@ def _read_builtin() -> list[str]:
 
 
 async def _install_builtin(hass: HomeAssistant, data: Any) -> None:
-    """Install Quint's own furniture packs: once per release, so a pack an admin removed stays removed until
+    """Install Intellect's own furniture packs: once per release, so a pack an admin removed stays removed until
     a newer release of it ships. Never stops the start."""
     from homeassistant.helpers.storage import Store
 
@@ -56,7 +56,7 @@ async def _install_builtin(hass: HomeAssistant, data: Any) -> None:
         try:
             payload = verify_pack(text)
         except PackError as err:
-            _LOGGER.warning("A furniture pack that comes with Quint was not accepted: %s", err)
+            _LOGGER.warning("A furniture pack that comes with Intellect was not accepted: %s", err)
             continue
         release = int(payload.get("release") or 1)
         if seen.get(payload["id"], 0) >= release:
@@ -84,7 +84,7 @@ def _bundle_hash() -> str:
 async def async_setup_neon(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     """Start the embedded NeonPlan 3D. Returns what the panel needs: {"mode", "url", "version", "error"}.
 
-    mode: "embedded" (runs inside Quint), "external" (the separate integration does the work), "error".
+    mode: "embedded" (runs inside Intellect), "external" (the separate integration does the work), "error".
     """
     store = hass.data.setdefault(DOMAIN, {})
     # NeonPlan 3D installed on its own: it owns the plan, the websocket commands and the sidebar page
@@ -112,7 +112,7 @@ async def async_setup_neon(hass: HomeAssistant, entry: ConfigEntry) -> dict[str,
         try:
             await _install_builtin(hass, data)
         except Exception:  # noqa: BLE001 - furniture is a bonus; the house must start
-            _LOGGER.exception("Quint's furniture pack could not be installed")
+            _LOGGER.exception("Intellect's furniture pack could not be installed")
 
         # with a shop key, bought packs are checked for updates once a day (never needed for what is installed)
         async def _check(_now) -> None:
@@ -121,7 +121,7 @@ async def async_setup_neon(hass: HomeAssistant, entry: ConfigEntry) -> dict[str,
         entry.async_on_unload(async_track_time_interval(hass, _check, REFRESH_INTERVAL))
         entry.async_on_unload(async_call_later(hass, random.uniform(*FIRST_CHECK_DELAY), _check))
 
-        # The usage/error reports of NeonPlan are opt-in upstream. Quint is a modified copy, so the reporter is
+        # The usage/error reports of NeonPlan are opt-in upstream. Intellect is a modified copy, so the reporter is
         # loaded (the editor's switch keeps working) but never started: nothing is ever sent to the NeonPlan server.
         reporter = DiagnosticsReporter(hass, data)
         await reporter.async_load()
@@ -143,8 +143,8 @@ async def async_setup_neon(hass: HomeAssistant, entry: ConfigEntry) -> dict[str,
             "version": NEON_VERSION,
             "error": "",
         }
-    except Exception as err:  # noqa: BLE001 - Quint must load even when the 3D part cannot
-        _LOGGER.exception("The 3D house (NeonPlan 3D inside Quint) could not start")
+    except Exception as err:  # noqa: BLE001 - Intellect must load even when the 3D part cannot
+        _LOGGER.exception("The 3D house (NeonPlan 3D inside Intellect) could not start")
         info = {"mode": "error", "url": "", "version": "", "error": f"{type(err).__name__}: {err}"[:200]}
     store["neon"] = info
     return info

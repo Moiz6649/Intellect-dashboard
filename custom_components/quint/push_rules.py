@@ -1,7 +1,7 @@
 """What deserves a phone notification (no Home Assistant imports, so it is easy to test).
 
-This mirrors the alerts the Quint panel raises itself (alarm, smoke/gas/leak, left open, unlocked, motion,
-offline, low battery), so the phone gets the same alerts even when no Quint page is open.
+This mirrors the alerts the Intellect panel raises itself (alarm, smoke/gas/leak, left open, unlocked, motion,
+offline, low battery), so the phone gets the same alerts even when no Intellect page is open.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def domain(entity_id: str) -> str:
 
 
 def service_of(entity_id: str, attrs: dict[str, Any]) -> str | None:
-    """The Quint service an entity belongs to (None when Quint does not show it)."""
+    """The Intellect service an entity belongs to (None when Intellect does not show it)."""
     d, dc = domain(entity_id), attrs.get("device_class")
     if d == "light":
         return "lights"
@@ -93,7 +93,7 @@ def classify_change(entity_id: str, old: str, new: str, attrs: dict[str, Any], o
 
 
 def bell_map(intercoms: Any) -> dict[str, str]:
-    """The doorbell entities of the intercoms set up in Quint: {entity id: intercom name}."""
+    """The doorbell entities of the intercoms set up in Intellect: {entity id: intercom name}."""
     out: dict[str, str] = {}
     if isinstance(intercoms, list):
         for ic in intercoms[:20]:
