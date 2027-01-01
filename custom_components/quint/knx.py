@@ -259,7 +259,7 @@ def watch_map(kt, kd=None) -> dict:
     out: dict = {}
     for t in kt or []:
         for fn, sl in (t.get("s") or {}).items():
-            for src in ((sl.get("r"), sl.get("w")) if fn == "target" else (sl.get("r") or sl.get("w"),)):   # the setpoint follows both: somebody may write it on the bus (ETS, a wall unit)
+            for src in ((sl.get("r"), sl.get("w")) if fn in ("target", "onoff") else (sl.get("r") or sl.get("w"),)):   # the setpoint follows both: somebody may write it on the bus (ETS, a wall unit)
                 if is_ga(src):
                     out.setdefault(src, sl.get("t", "bool"))
     for d in kd or []:
@@ -352,6 +352,7 @@ class QuintKnx:
         self._fa_t: dict = {}       # thermostat id -> thermostat with the built-in auto fan
         self._fa: dict = {}         # thermostat id -> the auto fan is on
         self._spw: dict = {}        # group address -> thermostat id: a value written there is the built-in setpoint
+        self._onw: dict = {}        # group address -> thermostat id: a value written there switches the built-in on / off
         self._mir: dict = {}        # write address of a setpoint -> its status address
         self._falvl: dict = {}      # thermostat id -> the fan level the auto fan set last (0 = off)
         self._unsub_state = None
@@ -394,14 +395,16 @@ class QuintKnx:
         self._falvl = {k: v for k, v in self._falvl.items() if k in self._fa_t}
         self._ctl_ents |= {src for t in self._fa_t.values() for fn in CTL_IN for src in [_src((t.get("s") or {}).get(fn))] if src and not is_ga(src)}
         self._spw = {}      # address -> thermostat id, for the built-in setpoint: a value written on the bus becomes the setpoint
-        self._mir = {}      # write address of a setpoint -> its status address: a value written there is shown at once
+        self._mir = {}      # write address of a setpoint / on-off -> its status address: a value written there is shown at once
+        self._onw = {}      # address -> thermostat id, for the built-in on / off: a value written on the bus switches it
         for t in cfg.get("kt") or []:
-            tg = ((t or {}).get("s") or {}).get("target") or {}
-            for a in (tg.get("w"), tg.get("r")):
-                if t.get("spOwn") and is_ga(a):
-                    self._spw[a] = t["id"]
-            if not t.get("spOwn") and is_ga(tg.get("w")) and is_ga(tg.get("r")) and tg["w"] != tg["r"]:
-                self._mir[tg["w"]] = tg["r"]
+            for fn, own, book in (("target", "spOwn", self._spw), ("onoff", "onOwn", self._onw)):
+                tg = ((t or {}).get("s") or {}).get(fn) or {}
+                for a in (tg.get("w"), tg.get("r")):
+                    if t.get(own) and is_ga(a):
+                        book[a] = t["id"]
+                if not t.get(own) and is_ga(tg.get("w")) and is_ga(tg.get("r")) and tg["w"] != tg["r"]:
+                    self._mir[tg["w"]] = tg["r"]
         self._pwr = {}
         for t in cfg.get("kt") or []:
             sl = (t or {}).get("s") or {}
@@ -473,6 +476,8 @@ class QuintKnx:
             if ga in self._mir:
                 self.cache[self._mir[ga]] = v
                 self._ctl_changed(self._mir[ga])
+            if ga in self._onw:
+                self._hass.async_create_task(self.async_on_from_bus(self._onw[ga], v))
             if ga in self._spw:
                 self._hass.async_create_task(self.async_sp_from_bus(self._spw[ga], v))
             if v == 0 and ga in self._pwr:
@@ -686,8 +691,19 @@ class QuintKnx:
         elif tid in self._fa_t:
             await self.async_fauto(self._fa_t[tid])
 
-    async def async_set_on(self, tid: str, value) -> bool:
-        """Switch a thermostat with the built-in on / off. Off also switches the fan speeds off and closes the valves."""
+    async def async_on_from_bus(self, tid: str, value) -> None:
+        """On / off written on the KNX bus (ETS, a wall unit): it switches the built-in on / off of the thermostat."""
+        on = str(value).strip().lower() in ("1", "true", "on", "yes")
+        if self._on.get(tid) is on or tid not in self._on:
+            return    # the same state (also what Intellect itself just sent)
+        try:
+            await self.async_set_on(tid, on, send=False)
+        except Exception as err:  # noqa: BLE001
+            _LOG.warning("Intellect: on / off of %s from the bus failed: %s", tid, err)
+
+    async def async_set_on(self, tid: str, value, send: bool = True) -> bool:
+        """Switch a thermostat with the built-in on / off. Off also switches the fan speeds off and closes the valves.
+        The state is also written to the write address of the on / off function when there is one."""
         from homeassistant.exceptions import HomeAssistantError
 
         cfg = await self._store.async_load() or {}
@@ -701,6 +717,12 @@ class QuintKnx:
             t["on"] = False
         await self._store.async_save(cfg)
         self._on[tid] = on
+        ga = ((t.get("s") or {}).get("onoff") or {}).get("w")
+        if send and is_ga(ga):
+            try:
+                await self.async_send(ga, "bool", 1 if on else 0)
+            except Exception as err:  # noqa: BLE001
+                _LOG.warning("Intellect: the on / off of %s could not be sent to KNX: %s", t.get("name") or tid, err)
         if not on:
             await self.async_fan_off(t)
         else:

@@ -26,6 +26,12 @@ The schedules run on the Home Assistant server (checked every 20 seconds), so th
 
 The own scenes of a user are kept on the server for that login, so a scene made on one phone shows on the tablet and the PC of the same user. Scenes that were only on one device are moved to the server the first time that device opens the panel.
 
+## Icons, KNX on / off, thermostats as normal climate devices
+
+- Every device type (Irrigation, Pump, Pool, Boiler, Washer, ...) now has its own drawn icon on its card, its tab and its Home tile. Before, the types without a Home Assistant icon showed nothing or a generic dot.
+- A KNX thermostat with the built-in on / off still has the "On / off on KNX" row: an optional write address and status address. Intellect writes each change to the write address and follows both addresses, so an on / off written in ETS or from a wall unit switches the thermostat here.
+- KNX thermostats are ordinary climate devices now: they are in the Climate section of their room (no separate "Thermostats" block) and in the room sections of the Climate page (no separate "KNX thermostats" section). Thermostats without a room are listed under "Other".
+
 ## Names and order
 
 Settings → Advanced → Names: *Tidy device names* shows "Roller 3 (148)" as "Roller 3" and drops the room name in front of a device name (two devices that would look the same keep their numbers). *Sort by name* lists rooms and devices A to Z with numbers in order. Both can be switched off. The room list shows "N on" for lights, "Active" when something else runs in the room (shades are not counted; media playing, heating or cooling, switches and fans on are), and "Off" otherwise.
