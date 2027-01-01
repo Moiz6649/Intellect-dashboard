@@ -25,3 +25,22 @@ If you also want KNX thermostats and KNX devices, the Home Assistant **KNX** int
 **Update:** HACS shows an update when a new version is published. Click **Update**, restart Home Assistant and reload the page in your browser.
 
 **Only one of the two packages:** Quint (`quint`) and Intellect (`intellect`) cannot run together. Install one of them.
+
+## Set up a wall panel
+
+Wall panels show up in **Settings, Wall panels** (Home Assistant admins only). Every panel also becomes a Home Assistant device with a connectivity sensor, battery and last seen.
+
+**A panel with the Home Assistant Companion app**
+
+1. In the Companion app sign in with a normal (non-admin) Home Assistant user. Settings, Companion app, Servers: **Persistent connection: Always**. Android Settings, Apps, Home Assistant: battery **Unrestricted**, and allow **Display over other apps**.
+2. In the app open `https://<your-home-assistant>/intellect?panel=Kitchen` (the name of the screen).
+3. In Intellect open **Settings, Wall panels**, choose the tablet under **Companion app**, and press **Apply wall settings**.
+
+**A panel with the Quinteca app**
+
+1. Install the Quinteca app and sign in with a normal (non-admin) Home Assistant user.
+2. The app opens `/intellect?panel=Kitchen&app=quinteca`, so the panel name is set. It appears in Settings, Wall panels within a minute.
+3. Press **Apply wall settings** there once.
+
+For the alert emails of Quinteca fill in the **Site code** and **Portal key** under Settings, Wall panels, Quinteca alerts.
+

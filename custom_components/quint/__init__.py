@@ -16,6 +16,7 @@ _LOGGER = logging.getLogger(__name__)
 from .neon import async_setup_neon, async_unload_neon
 from .updater import QuintUpdater, read_disk_version
 from .push import QuintPush
+from .panels import PanelMonitor
 from .knx import FUNCS as KNX_FUNCS, KD_KINDS, QuintKnx, clean_kd, clean_kt, is_ga
 from .automations import QuintAutos
 from . import agent
@@ -504,6 +505,60 @@ class QuintRoomImageView(HomeAssistantView):
         return self.json({"ok": True})
 
 
+class QuintHeartbeatView(HomeAssistantView):
+    """A wall panel says it is alive (once a minute). Any signed-in user: wall screens use a normal, non-admin account.
+    Every field is checked and shortened by the monitor."""
+
+    url = "/api/quint/heartbeat"
+    name = "api:quint:heartbeat"
+    requires_auth = True
+
+    def __init__(self, monitor) -> None:
+        self._mon = monitor
+
+    async def post(self, request):
+        try:
+            body = await request.json()
+        except ValueError:
+            return self.json_message("Bad heartbeat", 400)
+        if not isinstance(body, dict):
+            return self.json_message("Bad heartbeat", 400)
+        return self.json(await self._mon.heartbeat(request.get("hass_user"), body))
+
+
+class QuintPanelsView(HomeAssistantView):
+    """Wall panels for Home Assistant admins: the list, and every button of the control page. Checked here on the server."""
+
+    url = "/api/quint/panels"
+    name = "api:quint:panels"
+    requires_auth = True
+
+    def __init__(self, monitor) -> None:
+        self._mon = monitor
+
+    def _all(self) -> dict:
+        return {"panels": self._mon.listing(), "tablets": self._mon.notify_targets(), "portal": self._mon.portal_info()}
+
+    async def get(self, request):
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return self.json_message("Admin required", 403)
+        return self.json(self._all())
+
+    async def post(self, request):
+        user = request.get("hass_user")
+        if user is None or not user.is_admin:
+            return self.json_message("Admin required", 403)
+        try:
+            body = await request.json()
+        except ValueError:
+            return self.json_message("Bad request", 400)
+        if not isinstance(body, dict):
+            return self.json_message("Bad request", 400)
+        res = await self._mon.action(body)
+        return self.json({**res, **self._all()})
+
+
 class QuintPushView(HomeAssistantView):
     """The alerts sent to phones (for the bell) and the phones that can be chosen; an admin can send a test."""
 
@@ -686,6 +741,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data["push"] = QuintPush(hass, store)
         updater = QuintUpdater(hass, store)
         data["updater"] = updater
+        monitor = PanelMonitor(hass)
+        await monitor.load()
+        data["panels"] = monitor
+        hass.http.register_view(QuintHeartbeatView(monitor))
+        hass.http.register_view(QuintPanelsView(monitor))
         hass.http.register_view(QuintUsersView(hass, store))
         hass.http.register_view(QuintVersionView(hass, updater))
         hass.http.register_view(QuintUpdateView(updater))
@@ -703,7 +763,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # the panel as an AI tool set: the MCP server offers it at /api/mcp/intellect (Muse, Claude, ChatGPT ...)
         data["agent_off"] = agent.async_register(hass, data["store"], data["knx"])
     title = entry.data.get("title", "Intellect")
+    data["panels"].start()
     neon = await async_setup_neon(hass, entry)
+    # the wall panels are devices of their own: binary_sensor always, sensor too when the 3D house (which forwards it) is not running
+    data["platforms"] = ["binary_sensor"] + ([] if (neon or {}).get("mode") == "embedded" else ["sensor"])
+    await hass.config_entries.async_forward_entry_setups(entry, data["platforms"])
     js = Path(__file__).parent / "frontend" / "quint-panel.js"
     stamp = int((await hass.async_add_executor_job(js.stat)).st_mtime)
     guard = f"{STATIC_URL}/quint-guard.js?v={VERSION}.{stamp}"
@@ -740,6 +804,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if hass.data.get(DOMAIN, {}).pop("old_panel", None):
         frontend.async_remove_panel(hass, OLD_PANEL_PATH)
     await async_unload_neon(hass, entry)
+    if hass.data.get(DOMAIN, {}).get("platforms"):
+        await hass.config_entries.async_unload_platforms(entry, hass.data[DOMAIN].pop("platforms"))
+    panels = hass.data.get(DOMAIN, {}).get("panels")
+    if panels:
+        panels.stop()
     updater = hass.data.get(DOMAIN, {}).get("updater")
     if updater:
         updater.stop()
